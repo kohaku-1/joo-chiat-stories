@@ -2,7 +2,18 @@
 
 `preview.png` shows the finished card (use it in the slides). Regenerate everything with `npm run wallet-art`.
 
-## Recommended service: WalletPassBuilder
+## Live card: PassBuddy (free plan, Apple Wallet)
+
+- Share page (any device): https://www.passbuddy.xyz/share/pass/share-d1ecb924-ab06-49b2-a2ac-fd5ee1d5b0d0
+- Direct add (iPhone opens Wallet): https://dashing-akita-270.convex.site/add/joo-chiat-heritage-passport-mx519gkv
+- Uploaded: `apple/icon@3x.png` as the logo (logo text "Joo Chiat Stories") and `apple/banner-titled@2x.png` as the banner. PassBuddy has no big title field, so the title is drawn into the banner.
+- Fields: Edition = Season 1 · Spot = Koon Seng Road · Valid = Dec 2026 – Feb 2027 · QR = app link. Colours #0F5E57 / #FFF3E3.
+- Edit it in the PassBuddy dashboard; "Save & Push Update" refreshes cards already in people's Wallets.
+- The links are set in `src/config.js`.
+
+## Alternative: WalletPassBuilder (Apple + Google)
+
+Its builder was broken when we tried it (2 Dec 2026), and the free plan allows only 20 saves in total.
 
 [walletpassbuilder.com](https://walletpassbuilder.com) makes the Apple Wallet **and** Google Wallet pass from one design and gives you one share link + QR code (it shows the right button on iPhone or Android). Free credits are limited, so make one pass and test it on an iPhone and an Android phone before the pitch.
 

@@ -1,3 +1,5 @@
-// Paste the share link of the Apple Wallet pass (e.g. from PassSource) here.
-// While it is empty, the passport shows "Wallet pass coming soon".
-export const WALLET_PASS_URL = '';
+// Heritage Passport Wallet card, hosted on PassBuddy (free plan, Apple Wallet).
+// Share page: works on any device (shows the card, a QR code and an Add button).
+export const WALLET_PASS_URL = 'https://www.passbuddy.xyz/share/pass/share-d1ecb924-ab06-49b2-a2ac-fd5ee1d5b0d0';
+// Direct .pkpass link: on iPhone, Safari opens it straight in Wallet.
+export const WALLET_ADD_URL = 'https://dashing-akita-270.convex.site/add/joo-chiat-heritage-passport-mx519gkv';

@@ -91,6 +91,19 @@ for (const [suffix, k] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
   png(walletHeroSvg(1125, 432), `apple/strip-coupon${suffix}.png`, 375 * k); // coupon / gift 375x144
 }
 
+// Banner with the title drawn in, for services without a primary text field (PassBuddy).
+const titled = (W, H) =>
+  walletHeroSvg(W, H).replace(
+    /<\/svg>\s*$/,
+    // Text starts ~14% in: share pages crop the banner's sides on narrow phones.
+    `<filter id="ts" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="${H * 0.01}" stdDeviation="${H * 0.025}" flood-color="#0A4540" flood-opacity="0.85"/></filter>
+     <g filter="url(#ts)">
+     <text x="${W * 0.145}" y="${H * 0.42}" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="${H * 0.068}" letter-spacing="${H * 0.006}" fill="${C.gold}">HERITAGE PASSPORT</text>
+     <text x="${W * 0.14}" y="${H * 0.68}" font-family="Georgia" font-weight="700" font-size="${H * 0.2}" fill="${C.cream}">Peranakan</text></g></svg>`,
+  );
+png(titled(1125, 432), 'apple/banner-titled@3x.png', 1125);
+png(titled(1125, 432), 'apple/banner-titled@2x.png', 750);
+
 // Google Wallet
 png(walletHeroSvg(1032, 336), 'google/hero.png', 1032);
 png(googleLogoSvg, 'google/logo.png', 660);

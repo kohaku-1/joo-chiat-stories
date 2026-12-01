@@ -4,7 +4,12 @@ import { TopBar } from '../components/Common';
 import { navigate } from '../router';
 import { useLocalState, usePassport } from '../store';
 import { WALLET_HERO_URL, LOGO_URL, STAMP_PERANAKAN_URL, STAMP_EURASIAN_URL } from '../art/art';
-import { WALLET_PASS_URL } from '../config';
+import { WALLET_PASS_URL, WALLET_ADD_URL } from '../config';
+
+// iPhone/iPad (including iPadOS, which reports itself as a Mac with touch).
+const isApple = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const STAMPS = [
   { id: 'koon-seng', name: 'Peranakan Houses', where: 'Koon Seng Road', img: STAMP_PERANAKAN_URL, open: true },
@@ -20,6 +25,7 @@ export default function Passport() {
     if (fresh.length) setSeen((s) => ({ ...s, ...Object.fromEntries(fresh.map((id) => [id, true])) }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const count = Object.keys(stamps).length;
+  const [apple] = useState(isApple);
 
   return (
     <div className="screen">
@@ -53,9 +59,18 @@ export default function Passport() {
           </div>
         </div>
         {WALLET_PASS_URL ? (
-          <a className="btn btn-wallet btn-block" href={WALLET_PASS_URL} target="_blank" rel="noreferrer">
-            <Icon name="wallet" /> Add to Apple Wallet
-          </a>
+          apple ? (
+            <a className="btn btn-wallet btn-block" href={WALLET_ADD_URL || WALLET_PASS_URL}>
+              <Icon name="wallet" /> Add to Apple Wallet
+            </a>
+          ) : (
+            <>
+              <a className="btn btn-wallet btn-block" href={WALLET_PASS_URL} target="_blank" rel="noreferrer">
+                <Icon name="wallet" /> Get the Wallet card
+              </a>
+              <p className="wallet-note">The card is for Apple Wallet. On other phones the link shows it with its QR code.</p>
+            </>
+          )
         ) : (
           <button type="button" className="btn btn-wallet btn-block" disabled>
             <Icon name="wallet" /> Wallet card coming soon
