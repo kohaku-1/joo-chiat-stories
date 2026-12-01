@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useRoute } from './router';
 import { BottomNav } from './components/Common';
 import Home from './screens/Home';
@@ -22,6 +23,15 @@ const ROUTES = [
 
 export default function App() {
   const route = useRoute();
+
+  // A hairline under the header appears once the page has scrolled.
+  useEffect(() => {
+    const root = document.documentElement;
+    const onScroll = () => root.toggleAttribute('data-scrolled', window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [route]);
 
   if (route.startsWith('/lens')) return <Lens />;
   if (route === '/print') return <PrintMarker />;

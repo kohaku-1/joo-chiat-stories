@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { TopBar, EventCard } from '../components/Common';
 import { navigate } from '../router';
@@ -7,10 +7,37 @@ import { HOUSE_NOW_URL, HOUSE_THEN_URL } from '../art/art';
 import { usePassport } from '../store';
 import SeasonTeaser from './SeasonTeaser';
 
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
 function ThenNow() {
   const [v, setV] = useState(50);
+  const raf = useRef(0);
+
+  // One gentle nudge on arrival so people see the image can be dragged.
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const keys = [50, 30, 68, 50];
+    const seg = 520;
+    let start = 0;
+    const tick = (t) => {
+      if (!start) start = t + 450;
+      const e = t - start;
+      if (e >= 0) {
+        const i = Math.min(keys.length - 2, Math.floor(e / seg));
+        const p = Math.min(1, (e - i * seg) / seg);
+        setV(keys[i] + (keys[i + 1] - keys[i]) * easeInOut(p));
+        if (e >= seg * (keys.length - 1)) return;
+      }
+      raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf.current);
+  }, []);
+
+  const stopHint = () => cancelAnimationFrame(raf.current);
+
   return (
-    <div className="thennow">
+    <div className="thennow" onPointerDown={stopHint}>
       <img src={HOUSE_NOW_URL} alt="Illustration of a Peranakan terrace house today" />
       <img
         src={HOUSE_THEN_URL}
@@ -25,7 +52,10 @@ function ThenNow() {
         min="0"
         max="100"
         value={v}
-        onChange={(e) => setV(Number(e.target.value))}
+        onChange={(e) => {
+          stopHint();
+          setV(Number(e.target.value));
+        }}
         aria-label="Drag to compare the 1930s with today"
       />
     </div>
@@ -46,7 +76,6 @@ export default function Spot({ id }) {
 
       <section className="spot-hero">
         <ThenNow />
-        <p className="art-credit">Drag to compare · Illustrations created for this prototype</p>
       </section>
 
       <section className="section spot-intro">
@@ -56,7 +85,7 @@ export default function Spot({ id }) {
         <p>{spot.summary}</p>
         <button type="button" className={`btn btn-block ${scanned ? 'btn-ghost' : 'btn-primary'}`} onClick={() => navigate('/lens')}>
           <Icon name={scanned ? 'check' : 'scan'} />
-          {scanned ? 'Scanned. Open the Lens again' : 'See it come alive in the Lens'}
+          {scanned ? 'Scanned · open the Lens again' : 'See it in the 1930s with the Lens'}
         </button>
       </section>
 
@@ -111,7 +140,10 @@ export default function Spot({ id }) {
 
       <section className="section sources">
         <h3>Sources</h3>
-        <ul>{SOURCES.map((s) => <li key={s}>{s}</li>)}</ul>
+        <ul>
+          {SOURCES.map((s) => <li key={s}>{s}</li>)}
+          <li>Illustrations drawn for this prototype; the 1930s view is an artist’s impression.</li>
+        </ul>
       </section>
     </div>
   );

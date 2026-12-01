@@ -77,7 +77,7 @@ export default function EventDetail({ id }) {
           className={`btn btn-block btn-lg ${on ? 'btn-ghost' : 'btn-primary'}`}
           onClick={() => setInterested((s) => ({ ...s, [e.id]: !s[e.id] }))}
         >
-          <Icon name={on ? 'check' : 'heart'} />
+          <span className="pop" key={on ? 'on' : 'off'}><Icon name={on ? 'check' : 'heart'} /></span>
           {on ? 'You’re interested' : 'I’m interested'}
         </button>
       </div>

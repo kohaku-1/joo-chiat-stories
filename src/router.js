@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 // Hash routing keeps the app a plain static site (no server rewrites needed).
 const parse = () => (window.location.hash.replace(/^#/, '').split('?')[0] || '/');
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function useRoute() {
   const [route, setRoute] = useState(parse);
   useEffect(() => {
     const onChange = () => {
-      setRoute(parse());
-      window.scrollTo(0, 0);
+      const next = parse();
+      const swap = () => {
+        flushSync(() => setRoute(next));
+        window.scrollTo(0, 0);
+      };
+      // Cross-fade between screens where the browser supports View Transitions.
+      if (document.startViewTransition && !reducedMotion()) document.startViewTransition(swap);
+      else swap();
     };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);

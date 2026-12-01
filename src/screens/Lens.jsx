@@ -4,7 +4,9 @@ import { navigate } from '../router';
 import { useLocalState, usePassport } from '../store';
 import { HOTSPOTS, SPOTS, nextEventAt, fmtDate } from '../content';
 import { createDetector, sampleColor, drawMask, DEFAULT_TARGET } from '../lens/detector';
+import { createBoxSmoother } from '../lens/smooth';
 import {
+  STAMP_PERANAKAN_URL,
   STREET_URL,
   STREET_W,
   STREET_H,
@@ -98,6 +100,7 @@ export default function Lens() {
   const demoBoxRef = useRef(null);
   const taintedRef = useRef(false);
   const toastTimer = useRef(0);
+  const [smoother] = useState(createBoxSmoother);
 
   const [phase, setPhase] = useState('intro'); // intro | starting | live | error
   const [source, setSource] = useState(null); // camera | demo
@@ -108,7 +111,7 @@ export default function Lens() {
   const [calibrating, setCalibrating] = useState(false);
   const [target, setTarget] = useLocalState('jcs-lens-target-v2', DEFAULT_TARGET);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState(null);
   const { has, collect } = usePassport();
 
   const spot = SPOTS[SPOT_ID];
@@ -117,10 +120,10 @@ export default function Lens() {
   const debug = useMemo(() => /debug/.test(window.location.hash + window.location.search), []);
   const customColour = target.hue !== DEFAULT_TARGET.hue;
 
-  const showToast = (msg) => {
-    setToast(msg);
+  const showToast = (msg, stamp = false) => {
+    setToast({ msg, stamp, id: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 2800);
+    toastTimer.current = setTimeout(() => setToast(null), 2900);
   };
 
   // Place the AR box over the tracked area, matching the media's object-fit: cover.
@@ -222,7 +225,9 @@ export default function Lens() {
               : { locked: false, box: null };
           }
           if (r.box) {
-            lastRef.current = { box: r.box, sw, sh };
+            if (r.locked && !lockedRef.current) smoother.reset();
+            const box = r.locked ? smoother.filter(r.box, t) : r.box;
+            lastRef.current = { box, sw, sh };
             placeBox();
           }
           if (r.locked !== lockedRef.current) {
@@ -243,9 +248,15 @@ export default function Lens() {
 
   // First lock: stamp the passport.
   useEffect(() => {
-    if (locked && !has(SPOT_ID)) {
+    if (!locked) return;
+    try {
+      navigator.vibrate?.(14);
+    } catch {
+      /* not supported */
+    }
+    if (!has(SPOT_ID)) {
       collect(SPOT_ID);
-      showToast('Stamp collected: Peranakan Houses');
+      showToast('Stamp collected: Peranakan Houses', true);
     }
   }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -365,17 +376,18 @@ export default function Lens() {
 
         <div ref={boxRef} className={`ar-box ${showAr && live ? 'on' : ''}`}>
           <img className="ar-then" src={thenSrc} alt="" style={{ opacity: thenAmt }} />
+          <span className="ar-sweep" />
           <span className="ar-corner tl" />
           <span className="ar-corner tr" />
           <span className="ar-corner bl" />
           <span className="ar-corner br" />
           <span className="ar-tag">{thenAmt > 0.5 ? 'c. 1930s' : 'Today'}</span>
-          {HOTSPOTS.map((h) => (
+          {HOTSPOTS.map((h, i) => (
             <button
               key={h.n}
               type="button"
               className={`ar-pin ${hotspot?.n === h.n ? 'active' : ''}`}
-              style={{ left: `${h.x * 100}%`, top: `${h.y * 100}%` }}
+              style={{ left: `${h.x * 100}%`, top: `${h.y * 100}%`, '--i': i }}
               onClick={(e) => {
                 e.stopPropagation();
                 setHotspot(h);
@@ -389,6 +401,7 @@ export default function Lens() {
 
         {live && !showAr && !calibrating && (
           <div className="reticle" aria-hidden="true">
+            <i /><i /><i /><i />
             <span className="reticle-line" />
           </div>
         )}
@@ -418,7 +431,12 @@ export default function Lens() {
         )}
       </header>
 
-      {toast && <div className="toast"><Icon name="check" size={18} />{toast}</div>}
+      {toast && (
+        <div className="toast" key={toast.id} role="status">
+          {toast.stamp ? <img className="toast-stamp" src={STAMP_PERANAKAN_URL} alt="" /> : <Icon name="check" size={18} />}
+          {toast.msg}
+        </div>
+      )}
 
       {(phase === 'intro' || phase === 'starting' || phase === 'error') && (
         <div className="lens-intro">
@@ -465,7 +483,7 @@ export default function Lens() {
       {live && (
         <div className={`lens-sheet ${showAr ? 'found' : ''}`}>
           {showAr ? (
-            <>
+            <div className="sheet-body" key="found">
               <div className="sheet-head">
                 <div>
                   <span className="chip chip-pink"><Icon name="sparkle" size={14} /> Spot found</span>
@@ -478,9 +496,10 @@ export default function Lens() {
               </div>
 
               {hotspot ? (
-                <div className="hotspot-card">
+                <div className="hotspot-card" key={hotspot.n}>
+                  <span className="num">{hotspot.n}</span>
                   <div>
-                    <b>{hotspot.n}. {hotspot.title}</b>
+                    <b>{hotspot.title}</b>
                     <p>{hotspot.text}</p>
                   </div>
                   <button type="button" className="icon-btn small" onClick={() => setHotspot(null)} aria-label="Close">
@@ -488,7 +507,7 @@ export default function Lens() {
                   </button>
                 </div>
               ) : (
-                <p className="sheet-hint">Tap the numbered pins to explore the facade{frozen ? '' : ', or hold the view to look closer'}.</p>
+                <p className="sheet-hint" key="hint">Tap a numbered pin to see what that detail means{frozen ? '' : '. Pause to hold the view'}.</p>
               )}
 
               <label className="then-slider">
@@ -518,9 +537,9 @@ export default function Lens() {
                   </button>
                 )}
               </div>
-            </>
+            </div>
           ) : (
-            <>
+            <div className="sheet-body" key="scan">
               <p className="scan-hint">
                 {calibrating
                   ? 'Tap the colour you want the Lens to follow.'
@@ -542,7 +561,7 @@ export default function Lens() {
                   </button>
                 )}
               </div>
-            </>
+            </div>
           )}
         </div>
       )}

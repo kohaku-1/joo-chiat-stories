@@ -139,7 +139,8 @@ export function createDetector(target = DEFAULT_TARGET, opts = {}) {
     if (found) {
       hits++;
       misses = 0;
-      box = box && locked ? lerpBox(box, raw, 0.35) : raw;
+      // Light pre-smoothing only; the Lens applies a One Euro filter on top.
+      box = box && locked ? lerpBox(box, raw, 0.7) : raw;
       if (hits >= lockAfter) locked = true;
     } else {
       misses++;

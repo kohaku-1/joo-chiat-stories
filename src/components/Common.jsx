@@ -68,13 +68,20 @@ const NAV = [
 
 export function BottomNav({ route }) {
   const isActive = (p) => NAV.find((n) => n[0] === p)[3].test(route);
+  const activeIndex = NAV.findIndex((n) => n[0] !== '/lens' && n[3].test(route));
   return (
     <nav className="bottom-nav" aria-label="Main">
+      <span
+        className="nav-indicator"
+        aria-hidden="true"
+        style={{ transform: `translateX(${Math.max(0, activeIndex) * 100}%)`, opacity: activeIndex < 0 ? 0 : 1 }}
+      />
       {NAV.map(([path, icon, label]) => (
         <button
           key={path}
           type="button"
           className={`nav-item ${path === '/lens' ? 'nav-lens' : ''} ${isActive(path) ? 'active' : ''}`}
+          aria-current={isActive(path) ? 'page' : undefined}
           onClick={() => navigate(path)}
         >
           <span className="nav-icon"><Icon name={icon} size={path === '/lens' ? 26 : 22} /></span>

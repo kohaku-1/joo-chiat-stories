@@ -24,6 +24,21 @@ const PAL = {
     roof: '#C8623A', roofLine: '#A24B2A', tileBg: '#FFF8EA', tileA: '#2E7D74',
     tileB: '#E1B24C', tileC: '#2F5D8C', step: '#A39A90', stepLine: '#8A8178',
   },
+  // Extra facades for wide street scenes (not used on the marker).
+  butter: {
+    wall: '#F2D07C', shade: '#DDB765', line: '#C79F4C', trim: '#FFF8EC',
+    shutter: '#2E7D74', shutterLine: '#1F5C55', door: '#4E3A30', doorLine: '#33261F',
+    accent: '#C7843B', accentLine: '#9E6526', glass: '#FFF1C9', glassLine: '#D2A23E',
+    roof: '#C8623A', roofLine: '#A24B2A', tileBg: '#FFF8EA', tileA: '#2F5D8C',
+    tileB: '#2E7D74', tileC: '#C7843B', step: '#A39A90', stepLine: '#8A8178',
+  },
+  peach: {
+    wall: '#F3AE8A', shade: '#E09774', line: '#C98260', trim: '#FFF8EC',
+    shutter: '#3D6FA0', shutterLine: '#2C5480', door: '#4E3A30', doorLine: '#33261F',
+    accent: '#E1B24C', accentLine: '#B88A2C', glass: '#FFEBB5', glassLine: '#D2A23E',
+    roof: '#C8623A', roofLine: '#A24B2A', tileBg: '#FFF8EA', tileA: '#3E8E7E',
+    tileB: '#3D6FA0', tileC: '#E1B24C', step: '#A39A90', stepLine: '#8A8178',
+  },
   then: {
     wall: '#CBAA80', shade: '#B59368', line: '#9C7B53', trim: '#EBDDC3',
     shutter: '#7A6248', shutterLine: '#5E4935', door: '#4B3829', doorLine: '#33261B',
@@ -188,6 +203,69 @@ export const STREET_W = 1200;
 export const STREET_H = 760;
 export const PINK_HOUSE = { x0: 400, y0: 150, x1: 800, y1: 720 }; // in street coords
 
+// A row of terrace houses as SVG elements (no <svg> wrapper), 400 units per house.
+// Returns { body, defs, w, h }.
+export function houseRow(keys, { sky = true, idPrefix = 'r' } = {}) {
+  const fy = 150;
+  const w = keys.length * 400;
+  const houses = keys.map((k, i) => [k, `${idPrefix}${i}`]);
+  let defs = houses.map(([k, id]) => tilePattern(id, PAL[k])).join('');
+  let s = '';
+  if (sky) {
+    defs += `<linearGradient id="${idPrefix}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9F0"/><stop offset="1" stop-color="#F4E9D8"/></linearGradient>`;
+    s += `<rect width="${w}" height="${STREET_H}" fill="url(#${idPrefix}sky)"/>`;
+  }
+  houses.forEach(([k], i) => {
+    const p = PAL[k], x = i * 400;
+    s += `<path d="M${x} ${fy} L${x + 14} ${fy - 48} H${x + 386} L${x + 400} ${fy} Z" fill="${p.roof}"/>`;
+    for (let lx = x + 20; lx < x + 390; lx += 12)
+      s += `<line x1="${lx}" y1="${fy - 46}" x2="${lx}" y2="${fy}" stroke="${p.roofLine}" stroke-width="2"/>`;
+    s += `<rect x="${x + 10}" y="${fy - 54}" width="380" height="8" rx="3" fill="${p.roofLine}"/>`;
+  });
+  houses.forEach(([k, id], i) => {
+    s += `<g transform="translate(${i * 400} ${fy})">${houseBody(PAL[k], id)}</g>`;
+  });
+  for (let i = 1; i < keys.length; i++) s += R(i * 400 - 4, fy - 60, 8, 720 - fy + 60, '#F3E4CC');
+  s += R(0, 720, w, 18, '#CDBFAB') + R(0, 738, w, 8, '#8F867B') + R(0, 746, w, 14, '#5F5A54');
+  return { body: s, defs, w, h: STREET_H };
+}
+
+// Collectible-card hero: a street of houses on jade, calm on the left for text.
+// The left edge is plain jade (#0F5E57) so it melts into a jade pass background.
+export function walletHeroSvg(W, H, { fade = true, texture = false } = {}) {
+  const row = houseRow(['butter', 'mint', 'pink', 'blue', 'peach'], { sky: false, idPrefix: 'w' });
+  const rowH = H * 1.12;
+  const s = rowH / row.h;
+  const rowW = row.w * s;
+  const x = W - rowW * 0.9;
+  const y = H - rowH + H * 0.13;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+    <defs>${row.defs}
+      <pattern id="dots" width="${H / 7}" height="${H / 7}" patternUnits="userSpaceOnUse"><circle cx="${H / 14}" cy="${H / 14}" r="${H / 90}" fill="#FFF3E3" opacity="0.14"/></pattern>
+      <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0F5E57"/><stop offset="0.36" stop-color="#0F5E57"/><stop offset="0.68" stop-color="#0F5E57" stop-opacity="0"/></linearGradient>
+      <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A4540" stop-opacity="0"/><stop offset="1" stop-color="#0A4540" stop-opacity="0.35"/></linearGradient>
+    </defs>
+    <clipPath id="frame"><rect width="${W}" height="${H}"/></clipPath>
+    <rect width="${W}" height="${H}" fill="#0F5E57"/>
+    ${texture ? `<rect width="${W}" height="${H}" fill="url(#dots)"/>` : ''}
+    <g clip-path="url(#frame)"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(5)})">${row.body}</g></g>
+    ${fade ? `<rect width="${W}" height="${H}" fill="url(#fade)"/>` : ''}
+    ${texture ? `<rect width="${W}" height="${H}" fill="url(#glow)"/>` : ''}
+  </svg>`;
+}
+
+// Square-ish thumbnail: the pink house on jade.
+export function walletThumbSvg(S) {
+  const p = PAL.pink;
+  const hh = S * 0.86;
+  const hw = hh * (400 / 570);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${S}" height="${S}">
+    <defs>${tilePattern('t', p)}</defs>
+    <rect width="${S}" height="${S}" rx="${S * 0.12}" fill="#0F5E57"/>
+    <g transform="translate(${(S - hw) / 2} ${S - hh}) scale(${hw / 400})">${houseBody(p, 't')}</g>
+  </svg>`;
+}
+
 export function streetSvg() {
   const fy = 150;
   const houses = [['mint', 'l'], ['pink', 'c'], ['blue', 'r']];
@@ -246,6 +324,7 @@ export const HOUSE_NOW_URL = toDataUrl(houseSvg('pink'));
 export const HOUSE_THEN_URL = toDataUrl(houseSvg('then'));
 export const HOUSE_THEN_STRETCH_URL = toDataUrl(houseSvg('then', { stretch: true }));
 export const AZULEJO_URL = toDataUrl(azulejoSvg());
+export const WALLET_HERO_URL = toDataUrl(walletHeroSvg(1125, 369));
 export const LOGO_URL = toDataUrl(LOGO_SVG);
 export const STAMP_PERANAKAN_URL = toDataUrl(stampSvg({ label: 'PERANAKAN HOUSES' }));
 export const STAMP_EURASIAN_URL = toDataUrl(stampSvg({ label: 'EURASIAN QUARTER', color: '#1F4E8C', glyph: 'tiles' }));

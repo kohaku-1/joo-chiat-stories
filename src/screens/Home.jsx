@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Icon from '../components/Icon';
 import { EventCard, SpotCard } from '../components/Common';
 import { navigate } from '../router';
@@ -7,11 +8,19 @@ import { usePassport } from '../store';
 
 const STEPS = [
   ['scan', 'Scan', 'Point the Lens at a heritage spot'],
-  ['book', 'Discover', 'See how it looked and hear its stories'],
-  ['calendar', 'Join', 'Go to the event happening right there'],
+  ['book', 'Look back', 'See it in the 1930s and read its story'],
+  ['calendar', 'Join in', 'Go to the event happening right there'],
 ];
 
+// The hero entrance plays once per visit, not every time Home is shown.
+let introPlayed = false;
+
 export default function Home() {
+  const [intro] = useState(() => {
+    const play = !introPlayed;
+    introPlayed = true;
+    return play;
+  });
   const season = SEASONS[CURRENT_SEASON];
   const nextSeason = SEASONS.eurasian;
   const { stamps } = usePassport();
@@ -19,7 +28,7 @@ export default function Home() {
   const events = upcoming().slice(0, 2);
 
   return (
-    <div className="screen home">
+    <div className={`screen home ${intro ? 'intro' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <img src={LOGO_URL} alt="" />
@@ -40,16 +49,16 @@ export default function Home() {
         <div className="hero-art">
           <img src={STREET_URL} alt="Illustration of colourful Peranakan terrace houses" />
         </div>
-        <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => navigate('/lens')}>
+        <button type="button" className="btn btn-primary btn-block btn-lg lens-cta" onClick={() => navigate('/lens')}>
           <Icon name="scan" /> Open Heritage Lens
         </button>
       </section>
 
-      <section className="steps">
-        {STEPS.map(([icon, title, text], i) => (
+      <section className="steps" aria-label="How it works">
+        {STEPS.map(([icon, title, text]) => (
           <div className="step" key={title}>
             <div className="step-icon"><Icon name={icon} /></div>
-            <b>{i + 1}. {title}</b>
+            <b>{title}</b>
             <span>{text}</span>
           </div>
         ))}
