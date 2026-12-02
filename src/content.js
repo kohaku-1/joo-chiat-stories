@@ -29,7 +29,7 @@ export const SPOTS = {
     name: 'Peranakan Houses',
     street: 'Koon Seng Road',
     area: 'Off Joo Chiat Road',
-    era: 'Built c. 1920s–30s',
+    era: 'Pre-war · named 1934',
     status: 'live',
     summary:
       'Two-storey terrace houses whose tiles, carvings and pintu pagar doors tell the story of the Peranakan families who made Katong-Joo Chiat home.',
@@ -80,7 +80,7 @@ export const STORY = [
     title: 'From plantations to a seaside suburb',
     body: [
       'In the 1800s, much of Katong-Joo Chiat was covered in coconut plantations. In the early 1900s the land was sold off and built up into a seaside suburb.',
-      'Joo Chiat Road is named after Chew Joo Chiat, a wealthy landowner who bought much of the area. Terrace houses like these on Koon Seng Road went up in the 1920s and 30s.',
+      'Joo Chiat is named after Chew Joo Chiat (1857–1926), a landowner who bought much of the area. As town grew crowded, Peranakan families moved here from Neil Road and Tanjong Pagar and built these pre-war terraces. In 1934, Lorong E East Coast was renamed Koon Seng Road.',
     ],
   },
   {
@@ -107,24 +107,24 @@ export const SOURCES = [
 // Biweekly Saturday activities co-run with stakeholders. SAMPLE EVENTS.
 export const EVENTS = [
   {
-    id: 'kueh-dadar',
+    id: 'kueh-chang',
     date: '2026-12-12',
     time: '10:00 – 12:00',
-    title: 'Nyonya Kueh Workshop: Kueh Dadar',
+    title: 'Kueh Chang Wrapping Workshop',
     kind: 'Workshop',
     spot: 'koon-seng',
-    place: 'Community space near Koon Seng Road',
-    host: 'local Nyonya kueh makers',
+    place: 'A heritage kueh shop near Koon Seng Road',
+    host: 'a heritage kueh chang maker',
     blurb:
-      'Roll your own kueh dadar, the green pandan crêpe filled with coconut and gula melaka, using a recipe handed down in Peranakan kitchens.',
+      'Fold and tie your own Nyonya kueh chang, the pyramid rice dumpling wrapped in bamboo leaves, the way Joo Chiat’s dumpling makers have since the 1940s.',
     doList: [
-      'Learn why pandan, coconut and gula melaka appear in so many Nyonya kueh',
-      'Make and wrap 6 kueh dadar to take home',
-      'Hear the kueh maker’s own family story',
+      'Hear how a 1945 stall under a banyan tree grew into a Joo Chiat institution',
+      'Learn to fold bamboo leaves into a cone, fill and tie 4 dumplings to take home',
+      'Taste the blue-tinted rice (butterfly pea flower) and sweet-savoury filling',
     ],
-    offer: '10% off kueh boxes at participating shops on the day',
-    price: 'S$12 (materials)',
-    capacity: 20,
+    offer: '10% off kueh and dumplings at participating shops on the day',
+    price: 'S$15 (materials)',
+    capacity: 16,
   },
   {
     id: 'food-trail',

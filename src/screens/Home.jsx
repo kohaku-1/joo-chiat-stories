@@ -65,6 +65,22 @@ export default function Home() {
       </section>
 
       <section className="section">
+        <button
+          type="button"
+          className="street-entry"
+          style={{ '--street-art': `url("${STREET_URL}")` }}
+          onClick={() => navigate('/street')}
+        >
+          <div>
+            <div className="chips"><span>2020s</span><span>1990s</span><span>1980s</span><span>1960s</span><span>1930s</span></div>
+            <h3>Step into Koon Seng Road</h3>
+            <p>Walk the whole street through five eras of Peranakan life, food and festivals. Life-size AR included.</p>
+          </div>
+          <span className="go"><Icon name="right" /></span>
+        </button>
+      </section>
+
+      <section className="section">
         <div className="section-head"><h2>Spots in the Lens</h2></div>
         <div className="stack">
           {Object.values(SPOTS).map((s) => (

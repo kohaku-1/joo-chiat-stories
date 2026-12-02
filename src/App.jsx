@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useRoute } from './router';
 import { BottomNav } from './components/Common';
 import Home from './screens/Home';
@@ -10,6 +10,9 @@ import Passport from './screens/Passport';
 import SeasonTeaser from './screens/SeasonTeaser';
 import Share from './screens/Share';
 import PrintMarker from './screens/PrintMarker';
+
+// The 3D street pulls in three.js, so it loads only when opened.
+const StreetScreen = lazy(() => import('./street/StreetScreen'));
 
 const ROUTES = [
   [/^\/$/, () => <Home />],
@@ -34,6 +37,13 @@ export default function App() {
   }, [route]);
 
   if (route.startsWith('/lens')) return <Lens />;
+  if (route.startsWith('/street')) {
+    return (
+      <Suspense fallback={<div className="street-loading full"><div className="street-loading-card"><b>Opening the time machine…</b></div></div>}>
+        <StreetScreen />
+      </Suspense>
+    );
+  }
   if (route === '/print') return <PrintMarker />;
 
   let screen = <Home />;

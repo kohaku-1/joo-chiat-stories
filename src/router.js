@@ -16,8 +16,12 @@ export function useRoute() {
         window.scrollTo(0, 0);
       };
       // Cross-fade between screens where the browser supports View Transitions.
-      if (document.startViewTransition && !reducedMotion()) document.startViewTransition(swap);
-      else swap();
+      if (document.startViewTransition && !reducedMotion()) {
+        const vt = document.startViewTransition(swap);
+        // A newer navigation can cancel this one; that's expected, not an error.
+        vt.ready.catch(() => {});
+        vt.finished.catch(() => {});
+      } else swap();
     };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
