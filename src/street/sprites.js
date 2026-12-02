@@ -337,6 +337,11 @@ export const SPRITES = {
       ${[[110, 70, 30], [170, 90, 28], [70, 100, 24]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#4F8A4A"/>`).join('')}`)],
     fact: 'kuehchang',
   },
+  cloud: {
+    meters: 9, w: 300, h: 120,
+    frames: [svg(300, 120, `<defs><radialGradient id="cl" cx="50%" cy="60%" r="60%"><stop offset="0" stop-color="#FFFDF6" stop-opacity="0.95"/><stop offset="1" stop-color="#FFFDF6" stop-opacity="0"/></radialGradient></defs>
+      ${[[70, 72, 52], [130, 56, 62], [195, 64, 56], [245, 80, 40], [110, 86, 46], [175, 88, 50]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#cl)"/>`).join('')}`)],
+  },
   lampLantern: {
     meters: 0.6, w: 60, h: 80, glow: true,
     frames: [svg(60, 80, `<defs><radialGradient id="gl"><stop offset="0" stop-color="#FFE7A6" stop-opacity="0.8"/><stop offset="1" stop-color="#FFE7A6" stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="42" r="30" fill="url(#gl)"/>

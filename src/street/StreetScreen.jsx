@@ -70,6 +70,7 @@ export default function StreetScreen() {
   const [life, setLife] = useState(null);
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
+  const [painted, setPainted] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -188,6 +189,17 @@ export default function StreetScreen() {
           <span>Time machine · 1-minute loop</span>
         </div>
         <div className="street-top-actions">
+          <button
+            type="button"
+            className={`icon-btn dark ${painted ? 'on' : ''}`}
+            onClick={() => {
+              eng?.setPainted(!painted);
+              setPainted(!painted);
+            }}
+            aria-label={painted ? 'Switch to the clean view' : 'Switch to the painted view'}
+          >
+            <Icon name="brush" />
+          </button>
           <button type="button" className="icon-btn dark" onClick={openLife} aria-label="View the houses life-size">
             <Icon name="cube" />
           </button>

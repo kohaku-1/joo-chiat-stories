@@ -125,6 +125,7 @@ export const EVENTS = [
     offer: '10% off kueh and dumplings at participating shops on the day',
     price: 'S$15 (materials)',
     capacity: 16,
+    badge: 'kueh-chang',
   },
   {
     id: 'food-trail',
@@ -225,6 +226,16 @@ export const EVENTS = [
     price: 'Free entry',
   },
 ];
+
+// Badges for attending hands-on events (collected by scanning the host's QR).
+export const BADGES = {
+  'kueh-chang': {
+    name: 'Kueh Chang Maker',
+    event: 'kueh-chang',
+    how: 'Check in at the workshop',
+    text: 'You folded and tied Nyonya rice dumplings at the Kueh Chang Wrapping Workshop.',
+  },
+};
 
 export const NEXT_SEASON_EVENTS = [
   { title: 'Devil Curry Cook-Along', kind: 'Workshop', when: 'Mar 2027' },

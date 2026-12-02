@@ -235,7 +235,7 @@ export function houseRow(keys, { sky = true, idPrefix = 'r' } = {}) {
 
 // Collectible-card hero: a street of houses on jade, calm on the left for text.
 // The left edge is plain jade (#0F5E57) so it melts into a jade pass background.
-export function walletHeroSvg(W, H, { fade = true, texture = false } = {}) {
+export function walletHeroSvg(W, H, { fade = true, texture = false, bg = '#0F5E57' } = {}) {
   const row = houseRow(['butter', 'mint', 'pink', 'blue', 'peach'], { sky: false, idPrefix: 'w' });
   const rowH = H * 1.12;
   const s = rowH / row.h;
@@ -245,11 +245,11 @@ export function walletHeroSvg(W, H, { fade = true, texture = false } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
     <defs>${row.defs}
       <pattern id="dots" width="${H / 7}" height="${H / 7}" patternUnits="userSpaceOnUse"><circle cx="${H / 14}" cy="${H / 14}" r="${H / 90}" fill="#FFF3E3" opacity="0.14"/></pattern>
-      <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0F5E57"/><stop offset="0.36" stop-color="#0F5E57"/><stop offset="0.68" stop-color="#0F5E57" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${bg}"/><stop offset="0.36" stop-color="${bg}"/><stop offset="0.68" stop-color="${bg}" stop-opacity="0"/></linearGradient>
       <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A4540" stop-opacity="0"/><stop offset="1" stop-color="#0A4540" stop-opacity="0.35"/></linearGradient>
     </defs>
     <clipPath id="frame"><rect width="${W}" height="${H}"/></clipPath>
-    <rect width="${W}" height="${H}" fill="#0F5E57"/>
+    <rect width="${W}" height="${H}" fill="${bg}"/>
     ${texture ? `<rect width="${W}" height="${H}" fill="url(#dots)"/>` : ''}
     <g clip-path="url(#frame)"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(5)})">${row.body}</g></g>
     ${fade ? `<rect width="${W}" height="${H}" fill="url(#fade)"/>` : ''}
@@ -318,7 +318,30 @@ export function stampSvg({ label, color = '#C23C7C', glyph = 'house' }) {
   </svg>`;
 }
 
-export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect width="64" height="64" rx="16" fill="#0F5E57"/><path d="M17 51V30a15 15 0 0 1 30 0v21z" fill="#E9579B"/><path d="M24 51V32a8 8 0 0 1 16 0v19z" fill="#FFF3E3"/><path d="M28.5 51V41h7v10z" fill="#E1B24C"/><rect x="13" y="49" width="38" height="4" rx="2" fill="#FFF3E3"/></svg>`;
+// Event badge: a gold medallion with a Nyonya kueh chang (pyramid rice dumpling).
+export function badgeSvg({ locked = false } = {}) {
+  const gold = locked ? '#CFC8BC' : '#E1B24C';
+  const goldDark = locked ? '#A39C92' : '#A8741C';
+  const leaf = locked ? '#B9B3AA' : '#5E8A3A';
+  const leafDark = locked ? '#9A948B' : '#3F6A2A';
+  const text = 'KUEH CHANG MAKER · SEASON 1 · ';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">
+    <defs><path id="br" d="M100 106 m-66 0 a66 66 0 1 1 132 0 a66 66 0 1 1 -132 0"/>
+      <radialGradient id="bg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="${locked ? '#E4DFD6' : '#F6D98A'}"/><stop offset="1" stop-color="${gold}"/></radialGradient></defs>
+    <path d="M62 160 L44 236 L70 222 L84 240 L96 176 Z" fill="${locked ? '#BDB6AC' : '#B8377A'}"/>
+    <path d="M138 160 L156 236 L130 222 L116 240 L104 176 Z" fill="${locked ? '#ADA79E' : '#0F5E57'}"/>
+    <circle cx="100" cy="106" r="92" fill="${goldDark}"/>
+    <circle cx="100" cy="106" r="86" fill="url(#bg)"/>
+    <circle cx="100" cy="106" r="54" fill="none" stroke="${goldDark}" stroke-width="2.5"/>
+    <text font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="1.6" fill="${goldDark}"><textPath href="#br">${text}${text}</textPath></text>
+    <path d="M100 66 L134 132 L66 132 Z" fill="${leaf}"/>
+    <path d="M100 66 L118 132 M100 66 L82 132 M76 112 L124 112" stroke="${leafDark}" stroke-width="2.5" fill="none"/>
+    <path d="M90 96 Q100 104 110 96" stroke="#F4EFE4" stroke-width="3" fill="none"/>
+    <path d="M100 60 L100 48" stroke="${goldDark}" stroke-width="3"/>
+  </svg>`;
+}
+
+export const LOGO_SVG =`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect width="64" height="64" rx="16" fill="#0F5E57"/><path d="M17 51V30a15 15 0 0 1 30 0v21z" fill="#E9579B"/><path d="M24 51V32a8 8 0 0 1 16 0v19z" fill="#FFF3E3"/><path d="M28.5 51V41h7v10z" fill="#E1B24C"/><rect x="13" y="49" width="38" height="4" rx="2" fill="#FFF3E3"/></svg>`;
 
 export const toDataUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
@@ -327,10 +350,12 @@ export const HOUSE_NOW_URL = toDataUrl(houseSvg('pink'));
 export const HOUSE_THEN_URL = toDataUrl(houseSvg('then'));
 export const HOUSE_THEN_STRETCH_URL = toDataUrl(houseSvg('then', { stretch: true }));
 export const AZULEJO_URL = toDataUrl(azulejoSvg());
-export const WALLET_HERO_URL = toDataUrl(walletHeroSvg(1125, 369));
+export const WALLET_HERO_URL = toDataUrl(walletHeroSvg(1125, 369, { bg: '#0B3B36' }));
 export const LOGO_URL = toDataUrl(LOGO_SVG);
 export const STAMP_PERANAKAN_URL = toDataUrl(stampSvg({ label: 'PERANAKAN HOUSES' }));
-export const STAMP_EURASIAN_URL = toDataUrl(stampSvg({ label: 'EURASIAN QUARTER', color: '#1F4E8C', glyph: 'tiles' }));
+export const BADGE_URL = toDataUrl(badgeSvg());
+export const BADGE_LOCKED_URL = toDataUrl(badgeSvg({ locked: true }));
+export const STAMP_EURASIAN_URL =toDataUrl(stampSvg({ label: 'EURASIAN QUARTER', color: '#1F4E8C', glyph: 'tiles' }));
 
 export function loadImage(url) {
   return new Promise((resolve, reject) => {

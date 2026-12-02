@@ -1,6 +1,11 @@
 // Koon Seng Road time machine: a full-scale 3D street (both sides) that loops
 // through five eras in one minute, with animated daily-life scenes.
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { PaintShader, AntiqueShader } from './paint';
 import { ERAS, ERA_SECONDS } from './eras';
 import { SPRITES } from './sprites';
 import { facadeCanvas, latticeCanvas, gateCanvas, roadCanvas, tilesCanvas, roofCanvas } from './facades';
@@ -67,6 +72,25 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
   scene.fog = new THREE.Fog(0xdfeaf2, 22, 70);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
   camera.rotation.order = 'YXZ';
+
+  // Sky as a painted gradient inside the scene (so the paper effect covers it too).
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 4;
+  skyCanvas.height = 256;
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyTex;
+
+  // Antique painted look (can be switched off for a clean view).
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const paintPass = new ShaderPass(PaintShader);
+  const antiquePass = new ShaderPass(AntiqueShader);
+  composer.addPass(paintPass);
+  composer.addPass(antiquePass);
+  composer.addPass(new OutputPass());
+  let painted = true;
+  const paintTarget = { sepia: 0.1, sat: 0.9 };
 
   const tintables = []; // materials darkened at dusk
   const basic = (opts, tint = true) => {
@@ -255,6 +279,17 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
     }
     return flipped.get(t);
   };
+
+  // A few painted clouds in the sky.
+  for (const [x, y, z, s] of [[-18, 26, -62, 1], [16, 30, -58, 1.3], [-4, 33, -75, 1.1], [24, 24, 55, 1], [-22, 28, 62, 1.2], [4, 22, -48, 0.8]]) {
+    const def = SPRITES.cloud;
+    const m = new THREE.SpriteMaterial({ map: getTex('cloud', 0), transparent: true, fog: false, depthWrite: false });
+    tintables.push(m);
+    const c = new THREE.Sprite(m);
+    c.scale.set((def.meters * s * def.w) / def.h, def.meters * s, 1);
+    c.position.set(x, y, z);
+    scene.add(c);
+  }
 
   // Soft round texture for steam, smoke and sparks.
   const puff = (() => {
@@ -654,7 +689,9 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
     eraState.forEach((st, j) => (st.group.visible = j === k));
     if (eraState[k].night) eraState[k].night.visible = false;
     bursts.forEach((b) => (b.fired = false));
-    canvas.style.filter = era.filter;
+    canvas.style.filter = painted ? 'none' : era.filter;
+    paintTarget.sepia = era.paint.sepia;
+    paintTarget.sat = era.paint.sat;
     sfx.setAmbience({ '2020s': 'traffic', '1990s': 'town', '1980s': 'traffic', '1960s': 'birds', '1930s': 'birds' }[era.id]);
     onEra?.(k);
   }
@@ -670,7 +707,14 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
     if (!top.equals(sky.top) || !bottom.equals(sky.bottom)) {
       sky.top.copy(top);
       sky.bottom.copy(bottom);
-      container.style.background = `linear-gradient(to bottom, #${top.getHexString()}, #${bottom.getHexString()} 62%)`;
+      const ctx = skyCanvas.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, `#${top.getHexString()}`);
+      g.addColorStop(0.62, `#${bottom.getHexString()}`);
+      g.addColorStop(1, `#${bottom.getHexString()}`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 256);
+      skyTex.needsUpdate = true;
       scene.fog.color.copy(bottom);
     }
   }
@@ -750,6 +794,12 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
     camera.fov = portrait ? 76 : 60;
     camera.setViewOffset(w, h * (1 + extra), 0, h * extra * 0.95, w, h);
     camera.updateProjectionMatrix();
+    // The painterly filter is the costly part, so it runs at a capped resolution.
+    const pr = Math.min(window.devicePixelRatio || 1, 1.5);
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+    paintPass.uniforms.resolution.value.set(w * pr, h * pr);
+    antiquePass.uniforms.resolution.value.set(w * pr, h * pr);
   }
   resize();
   window.addEventListener('resize', resize);
@@ -810,7 +860,16 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
       pitch = userPitch;
     }
     camera.rotation.set(pitch, yaw, 0);
-    renderer.render(scene, camera);
+    if (painted) {
+      const au = antiquePass.uniforms;
+      au.sepia.value += (paintTarget.sepia - au.sepia.value) * Math.min(1, dt * 2.5);
+      au.sat.value += (paintTarget.sat - au.sat.value) * Math.min(1, dt * 2.5);
+      au.time.value = t;
+      paintPass.uniforms.time.value = t;
+      composer.render(dt);
+    } else {
+      renderer.render(scene, camera);
+    }
   }
 
   // Drag to look around.
@@ -900,6 +959,10 @@ export async function createStreet({ canvas, container, onEra, onLoad, onPick })
       return true;
     },
     exportLifeSize,
+    setPainted(v) {
+      painted = v;
+      canvas.style.filter = painted || eraIndex < 0 ? 'none' : ERAS[eraIndex].filter;
+    },
     // Call after the user turns sound on, to start this era's ambience.
     refreshSound() {
       if (eraIndex >= 0) sfx.setAmbience({ '2020s': 'traffic', '1990s': 'town', '1980s': 'traffic', '1960s': 'birds', '1930s': 'birds' }[ERAS[eraIndex].id]);

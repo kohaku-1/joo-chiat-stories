@@ -1,13 +1,14 @@
 import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
 import { EVENTS, SPOTS, fmtDate, slug } from '../content';
-import { HOUSE_NOW_URL } from '../art/art';
+import { HOUSE_NOW_URL, BADGE_URL, BADGE_LOCKED_URL } from '../art/art';
 import { navigate } from '../router';
-import { useLocalState } from '../store';
+import { useBadges, useLocalState } from '../store';
 
 export default function EventDetail({ id }) {
   const e = EVENTS.find((x) => x.id === id);
   const [interested, setInterested] = useLocalState('jcs-interested', {});
+  const badges = useBadges();
   if (!e) {
     return (
       <div className="screen">
@@ -54,6 +55,21 @@ export default function EventDetail({ id }) {
             <div>
               <b>App offer</b>
               <p>{e.offer}</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {e.badge && (
+        <section className="section">
+          <div className="badge-callout">
+            <img src={badges.has(e.badge) ? BADGE_URL : BADGE_LOCKED_URL} alt="" />
+            <div>
+              <b>{badges.has(e.badge) ? 'Badge collected' : 'Collect the event badge'}</b>
+              <p>{badges.has(e.badge) ? 'It’s in your Heritage Passport.' : 'At the workshop, scan the host’s check-in QR code to add this badge to your passport.'}</p>
+              <button type="button" className="link small" onClick={() => navigate(`/checkin-qr/${e.badge}`)}>
+                Host: show the check-in QR <Icon name="right" size={14} />
+              </button>
             </div>
           </div>
         </section>

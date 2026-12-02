@@ -6,6 +6,7 @@ export const ERA_SECONDS = 12;
 export const ERAS = [
   {
     id: '2020s',
+    paint: { sepia: 0.08, sat: 0.92 },
     label: '2020s',
     years: 'Today',
     title: 'Heritage Town',
@@ -23,6 +24,7 @@ export const ERAS = [
   },
   {
     id: '1990s',
+    paint: { sepia: 0.16, sat: 0.85 },
     label: '1990s',
     years: '1993–1999',
     title: 'Saved by conservation',
@@ -40,6 +42,7 @@ export const ERAS = [
   },
   {
     id: '1980s',
+    paint: { sepia: 0.3, sat: 0.74 },
     label: '1980s',
     years: '1980–1989',
     title: 'Changing times',
@@ -57,6 +60,7 @@ export const ERAS = [
   },
   {
     id: '1960s',
+    paint: { sepia: 0.45, sat: 0.72 },
     label: '1950s–60s',
     years: '1950–1969',
     title: 'Street life',
@@ -75,6 +79,7 @@ export const ERAS = [
   },
   {
     id: '1930s',
+    paint: { sepia: 0.66, sat: 0.68 },
     label: '1930s',
     years: '1930–1939',
     title: 'The Peranakans arrive',

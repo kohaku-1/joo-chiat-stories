@@ -104,6 +104,24 @@ const titled = (W, H) =>
 png(titled(1125, 432), 'apple/banner-titled@3x.png', 1125);
 png(titled(1125, 432), 'apple/banner-titled@2x.png', 750);
 
+// Gold edition banner: deep jade, gold-foil lettering and rules, card number.
+const GOLD_BG = '#0B3B36';
+const gold = (W, H) =>
+  walletHeroSvg(W, H, { bg: GOLD_BG }).replace(
+    /<\/svg>\s*$/,
+    `<defs><linearGradient id="foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6D98A"/><stop offset="0.45" stop-color="#C9962E"/><stop offset="0.6" stop-color="#F8E6A8"/><stop offset="1" stop-color="#B07A1E"/></linearGradient>
+       <filter id="ts" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="${H * 0.01}" stdDeviation="${H * 0.025}" flood-color="#06221F" flood-opacity="0.9"/></filter></defs>
+     <rect x="0" y="${H * 0.03}" width="${W}" height="${H * 0.012}" fill="url(#foil)"/>
+     <rect x="0" y="${H * 0.958}" width="${W}" height="${H * 0.012}" fill="url(#foil)"/>
+     <g filter="url(#ts)">
+       <text x="${W * 0.145}" y="${H * 0.36}" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="${H * 0.064}" letter-spacing="${H * 0.008}" fill="url(#foil)">GOLD EDITION · SEASON 1</text>
+       <text x="${W * 0.14}" y="${H * 0.62}" font-family="Georgia" font-weight="700" font-size="${H * 0.2}" fill="url(#foil)">Peranakan</text>
+       <text x="${W * 0.145}" y="${H * 0.8}" font-family="Georgia" font-style="italic" font-size="${H * 0.075}" fill="#F8E7B5">No. 0067 of Season 1</text>
+     </g></svg>`,
+  );
+png(gold(1125, 432), 'apple/banner-gold@3x.png', 1125);
+png(gold(1125, 432), 'apple/banner-gold@2x.png', 750);
+
 // Google Wallet
 png(walletHeroSvg(1032, 336), 'google/hero.png', 1032);
 png(googleLogoSvg, 'google/logo.png', 660);
