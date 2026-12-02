@@ -114,9 +114,9 @@ const gold = (W, H) =>
      <rect x="0" y="${H * 0.03}" width="${W}" height="${H * 0.012}" fill="url(#foil)"/>
      <rect x="0" y="${H * 0.958}" width="${W}" height="${H * 0.012}" fill="url(#foil)"/>
      <g filter="url(#ts)">
-       <text x="${W * 0.145}" y="${H * 0.36}" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="${H * 0.064}" letter-spacing="${H * 0.008}" fill="url(#foil)">GOLD EDITION · SEASON 1</text>
-       <text x="${W * 0.14}" y="${H * 0.62}" font-family="Georgia" font-weight="700" font-size="${H * 0.2}" fill="url(#foil)">Peranakan</text>
-       <text x="${W * 0.145}" y="${H * 0.8}" font-family="Georgia" font-style="italic" font-size="${H * 0.075}" fill="#F8E7B5">No. 0067 of Season 1</text>
+       <text x="${W * 0.19}" y="${H * 0.36}" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="${H * 0.064}" letter-spacing="${H * 0.008}" fill="url(#foil)">GOLD EDITION · SEASON 1</text>
+       <text x="${W * 0.185}" y="${H * 0.62}" font-family="Georgia" font-weight="700" font-size="${H * 0.2}" fill="url(#foil)">Peranakan</text>
+       <text x="${W * 0.19}" y="${H * 0.8}" font-family="Georgia" font-style="italic" font-size="${H * 0.075}" fill="#F8E7B5">No. 0067 of Season 1</text>
      </g></svg>`,
   );
 png(gold(1125, 432), 'apple/banner-gold@3x.png', 1125);
