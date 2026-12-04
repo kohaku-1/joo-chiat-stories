@@ -1238,14 +1238,9 @@ export function showcase() {
     group.add(h.root);
     return h;
   });
-  const paint = createPaintLayer({ era: ERAS[0], index0: 0 });
-  paint.mesh.position.y += 6;
-  group.add(paint.mesh);
-  let shown = -1;
+  // The AR paint layer is left out: it only makes sense laid over the real facade.
   group.userData.update = (dt, t) => {
     houses[1].setDoorOpen(0.5 - 0.5 * Math.cos(t * 0.8));
-    const k = Math.floor(t / 3) % ERAS.length;
-    if (k !== shown) paint.setEra(ERAS[(shown = k)], 0);
   };
   return group;
 }

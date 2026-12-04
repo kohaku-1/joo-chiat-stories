@@ -845,3 +845,5 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+.hero-walk { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px auto 0; color: #fff; opacity: 0.9; }
+.lens-loading { display: grid; place-items: center; font-weight: 600; }

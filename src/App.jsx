@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useRoute } from './router';
 import { BottomNav } from './components/Common';
 import Home from './screens/Home';
-import Lens from './screens/Lens';
 import Spot from './screens/Spot';
 import Events from './screens/Events';
 import EventDetail from './screens/EventDetail';
@@ -13,8 +12,9 @@ import PrintMarker from './screens/PrintMarker';
 import { CheckIn, CheckInQr } from './screens/CheckIn';
 import Voucher from './screens/Voucher';
 
-// The 3D street pulls in three.js, so it loads only when opened.
-const StreetScreen = lazy(() => import('./street/StreetScreen'));
+// The Lens pulls in three.js and the AR trackers, so it loads only when opened.
+const Lens = lazy(() => import('./screens/Lens'));
+const lensLoading = <div className="lens lens-loading"><p>Opening the Heritage Lens…</p></div>;
 
 const ROUTES = [
   [/^\/$/, () => <Home />],
@@ -41,11 +41,11 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, [route]);
 
-  if (route.startsWith('/lens')) return <Lens />;
-  if (route.startsWith('/street')) {
+  // /street was the old on-screen time machine; it now opens the Lens in walk mode.
+  if (route.startsWith('/lens') || route.startsWith('/street')) {
     return (
-      <Suspense fallback={<div className="street-loading full"><div className="street-loading-card"><b>Opening the time machine…</b></div></div>}>
-        <StreetScreen />
+      <Suspense fallback={lensLoading}>
+        <Lens walk={route.startsWith('/street')} />
       </Suspense>
     );
   }

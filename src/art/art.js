@@ -183,7 +183,7 @@ function houseBody(p, id, { then = false } = {}) {
   return s;
 }
 
-// Shared with the 3D street (src/street/facades.js).
+// Shared house drawing helpers.
 export { houseBody, tilePattern, PAL };
 
 // One house facade. `stretch` makes it fill any box (used for the AR overlay).

@@ -7,8 +7,8 @@ import { STREET_URL, AZULEJO_URL, LOGO_URL, STAMP_PERANAKAN_URL } from '../art/a
 import { usePassport } from '../store';
 
 const STEPS = [
-  ['scan', 'Scan', 'Point the Lens at a heritage spot'],
-  ['book', 'Look back', 'See it in the 1930s and read its story'],
+  ['scan', 'Scan', 'Point the Lens at the Koon Seng Road houses'],
+  ['book', 'Look back', 'Watch five eras grow out of the houses'],
   ['calendar', 'Join in', 'Go to the event happening right there'],
 ];
 
@@ -52,6 +52,9 @@ export default function Home() {
         <button type="button" className="btn btn-primary btn-block btn-lg lens-cta" onClick={() => navigate('/lens')}>
           <Icon name="scan" /> Open Heritage Lens
         </button>
+        <button type="button" className="link small hero-walk" onClick={() => navigate('/lens?mode=walk')}>
+          <Icon name="street" size={16} /> No camera? Walk the street
+        </button>
       </section>
 
       <section className="steps" aria-label="How it works">
@@ -62,22 +65,6 @@ export default function Home() {
             <span>{text}</span>
           </div>
         ))}
-      </section>
-
-      <section className="section">
-        <button
-          type="button"
-          className="street-entry"
-          style={{ '--street-art': `url("${STREET_URL}")` }}
-          onClick={() => navigate('/lens')}
-        >
-          <div>
-            <h3>Step into Koon Seng Road</h3>
-            <small style={{ display: 'block', marginTop: 2, fontSize: '0.8125rem', fontWeight: 600, opacity: 0.75 }}>1930s to today</small>
-            <p>Point your camera at the houses and watch five eras of Peranakan life come out of them. No camera? Walk the street on screen.</p>
-          </div>
-          <span className="go"><Icon name="right" /></span>
-        </button>
       </section>
 
       <section className="section">

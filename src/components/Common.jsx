@@ -63,7 +63,7 @@ const NAV = [
   ['/spot/koon-seng', 'book', 'Stories', /^\/spot\//],
   ['/lens', 'scan', 'Lens', /^\/lens/],
   ['/events', 'calendar', 'Events', /^\/events?(\/|$)/],
-  ['/passport', 'passport', 'Passport', /^\/passport/],
+  ['/passport', 'passport', 'Passport', /^\/(passport|voucher\/)/],
 ];
 
 export function BottomNav({ route }) {

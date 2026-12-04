@@ -85,9 +85,9 @@ export default function Spot({ id }) {
         <p>{spot.summary}</p>
         <button type="button" className={`btn btn-block ${scanned ? 'btn-ghost' : 'btn-primary'}`} onClick={() => navigate('/lens')}>
           <Icon name={scanned ? 'check' : 'scan'} />
-          {scanned ? 'Scanned · open the Lens again' : 'See it in the 1930s with the Lens'}
+          {scanned ? 'Scanned · open the Lens again' : 'See five eras with the Lens'}
         </button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/street')}>
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/lens?mode=walk')}>
           <Icon name="street" /> Walk the street through five eras
         </button>
       </section>

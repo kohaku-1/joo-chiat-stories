@@ -1,0 +1,57 @@
+/* Heritage Lens (new): camera feed or walk view, with the 3D street on top. */
+.lens-v2 .lens-stage { touch-action: none; }
+.lens-v2 .lens-stage > video,
+.lens-v2 .lens-stage > canvas:not(.lens-canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.lens-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* Viewfinder while searching for the facade */
+.lens-finder {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+  padding: 80px 24px calc(var(--safe-b, 0px) + 24px); pointer-events: none; text-align: center;
+}
+.lens-finder-frame {
+  width: min(82vw, 420px); aspect-ratio: 1120 / 470; border-radius: 12px; position: relative;
+  border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 100vmax rgba(10, 8, 9, 0.28);
+}
+.lens-finder-frame img { position: absolute; right: 8px; bottom: 8px; width: 34%; border-radius: 6px; opacity: 0.9; border: 1px solid rgba(255, 255, 255, 0.6); }
+.lens-finder p { max-width: 30ch; margin: 0; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.lens-finder-walk { pointer-events: auto; background: rgba(20, 14, 16, 0.6); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+
+/* Intro */
+.lens-intro-target { width: min(100%, 300px); margin-top: -64px; border-radius: 12px; overflow: hidden; border: 4px solid var(--paper); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.lens-intro-target img { display: block; width: 100%; }
+.lens-intro-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+
+/* Fact card */
+.lens-fact {
+  position: absolute; left: 16px; right: 16px; bottom: calc(var(--safe-b, 0px) + 16px); z-index: 12; margin: 0 auto; max-width: 440px;
+  display: flex; gap: 10px; align-items: flex-start; padding: 14px 14px 14px 16px; border-radius: 16px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+  animation: fact-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lens-fact > div { flex: 1; display: grid; gap: 4px; }
+.lens-fact b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.lens-fact p { margin: 0; color: var(--ink-2); font-size: 0.9375rem; }
+.lens-fact small { color: var(--ink-3, var(--ink-2)); font-size: 0.75rem; }
+.lens-fact .link { justify-self: start; }
+@keyframes fact-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* Toast with an action (reward unlocked) stays a little longer */
+.lens-v2 .toast { pointer-events: auto; }
+.lens-v2 .toast:has(.toast-action) { animation: toast-in 300ms var(--ease-enter) both, toast-out 220ms var(--ease-ui) 5.6s forwards; }
+.toast-action { margin-left: 4px; padding: 6px 10px; border-radius: 99px; border: 0; background: var(--gold); color: #23191d; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* Walk mode */
+.walk-stick {
+  position: absolute; left: 20px; bottom: calc(var(--safe-b, 0px) + 84px); z-index: 9; width: 96px; height: 96px; border-radius: 50%;
+  background: rgba(20, 14, 16, 0.32); border: 1px solid rgba(255, 255, 255, 0.35); touch-action: none; display: grid; place-items: center;
+}
+.walk-stick span { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); transition: transform 80ms; }
+.lens-hint {
+  position: absolute; top: calc(var(--safe-t, 0px) + 84px); left: 16px; right: 16px; margin: 0 auto; max-width: 340px; z-index: 8;
+  text-align: center; font-size: 0.8125rem; color: #fff; background: rgba(20, 14, 16, 0.45); padding: 6px 10px; border-radius: 99px;
+  animation: hint-out 300ms ease 6s forwards; pointer-events: none;
+}
+@keyframes hint-out { to { opacity: 0; } }
+@media (hover: hover) and (pointer: fine) { .walk-stick { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lens-fact { animation: none; } }
