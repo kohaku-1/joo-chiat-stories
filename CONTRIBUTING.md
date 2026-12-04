@@ -12,7 +12,16 @@ and from breaking the live site.
 | `feat/…`, `fix/…`, `chore/…` | One branch per task, e.g. `feat/onboarding`, `fix/lens-door-tap`. Short-lived: merge it within a few days, then delete it. | Only the person working on it. |
 
 Nobody pushes straight to `main` or `dev`. A git hook (installed by `npm install`)
-stops it on your computer, and GitHub's branch rules stop it on the server.
+stops it on your computer.
+
+GitHub can enforce the same rules on the server (PR required, CI must pass and be
+up to date with the target branch, no force-push or deletion), but for a private repo
+that needs GitHub Pro (free for students through GitHub Education) or a public repo.
+Once either is true, turn them on with:
+
+```sh
+gh api -X POST repos/kohaku-1/joo-chiat-stories/rulesets --input .github/rulesets/protect-main-dev.json
+```
 
 ## Day to day
 
