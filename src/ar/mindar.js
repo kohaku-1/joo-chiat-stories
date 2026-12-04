@@ -39,10 +39,12 @@ export async function createMindarTracker({ container, onStatus = () => {}, sour
   };
   status('loading');
 
-  let Controller, buffer;
+  let Controller, buffer, gpu;
   try {
-    [{ Controller }, buffer] = await Promise.all([
+    [{ Controller }, gpu, buffer] = await Promise.all([
       import('../vendor/mindar/mindar-image.prod.js'),
+      // The same chunk's tfjs: i8 = tf.backend(), to free what MindAR leaves behind.
+      import('../vendor/mindar/controller-mGt1s8dJ.js').then((m) => m.i8),
       fetch(TARGET.mind).then((r) => {
         if (!r.ok) throw new Error(`${TARGET.mind}: HTTP ${r.status}`);
         return r.arrayBuffer();
@@ -76,10 +78,35 @@ export async function createMindarTracker({ container, onStatus = () => {}, sour
   const frameSize = () => (ownFeed ? [feed.videoWidth, feed.videoHeight] : [feed.width, feed.height]);
 
   function release() {
-    if (!controller) return;
-    controller.dispose();
-    controller.worker?.terminate();
+    const c = controller;
+    if (!c) return;
     controller = null;
+    c.dispose(); // stops the processVideo loop at its next turn
+    // A loop waiting on the worker would wait forever once it is terminated
+    // (and keep its input tensor). Answer for it, and make any later call in
+    // that last frame answer at once, so it finishes and frees its input.
+    c._workerMatch = async () => ({ targetIndex: -1, modelViewTransform: null });
+    c._workerTrackUpdate = async () => null;
+    c.workerMatchDone?.({ targetIndex: -1, modelViewTransform: null });
+    c.workerTrackDone?.({ modelViewTransform: null });
+    c.worker?.terminate();
+    // MindAR's dispose leaves its GPU memory behind (the frame texture, the
+    // tracker's prebuilt tensors, the detector's caches). That last frame
+    // runs entirely in microtasks now, so free it all on the next task.
+    setTimeout(() => freeGpu(c), 0);
+  }
+  const disposeTensor = (x) => x && typeof x.dispose === 'function' && !x.isDisposed && x.dispose();
+  function freeGpu(c) {
+    try {
+      const handle = c.inputLoader?.tempPixelHandle;
+      const backend = typeof gpu === 'function' ? gpu() : null;
+      if (handle && backend?.disposeIntermediateTensorInfo) backend.disposeIntermediateTensorInfo(handle);
+      const t = c.tracker;
+      if (t) [t.featurePointsListT, t.imagePixelsListT, t.imagePropertiesListT].flat().forEach(disposeTensor);
+      for (const cache of Object.values(c.cropDetector?.detector?.tensorCaches || {})) Object.values(cache || {}).forEach(disposeTensor);
+    } catch (err) {
+      console.warn('MindAR cleanup', err);
+    }
   }
 
   // (Re)build the controller for the current frame size. Phones swap the
@@ -130,45 +157,72 @@ export async function createMindarTracker({ container, onStatus = () => {}, sour
 
   status('needs-permission');
 
-  async function openCamera() {
-    stream = await navigator.mediaDevices.getUserMedia({
+  // session: bumped by stop()/dispose(). start() waits on the camera prompt;
+  // if the tracker was stopped meanwhile it lets go of what it opened and
+  // starts nothing.
+  let session = 0;
+  let starting = null;
+
+  async function openCamera(my) {
+    const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
     });
-    feed.srcObject = stream;
+    if (my !== session) {
+      s.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    stream = s;
+    feed.srcObject = s;
     await feed.play();
     if (!feed.videoWidth) await new Promise((r) => feed.addEventListener('loadedmetadata', r, { once: true }));
+  }
+
+  async function begin(my) {
+    const motion = requestMotionPermission(); // first, while still inside the tap
+    status('loading');
+    if (ownFeed) {
+      try {
+        await openCamera(my);
+      } catch (err) {
+        if (my !== session) return;
+        status('error', cameraError(err));
+        throw err;
+      }
+    }
+    const up = await motion;
+    if (my !== session) return;
+    if (up) orientation = watchUp();
+    build();
+    running = true;
+    status(state.target.visible ? 'tracking' : 'searching', '');
   }
 
   return {
     engine: 'mindar',
     worldTracking: false,
 
-    async start() {
-      if (running) return;
-      const motion = requestMotionPermission(); // first, while still inside the tap
-      status('loading');
-      if (ownFeed) {
-        try {
-          await openCamera();
-        } catch (err) {
-          status('error', cameraError(err));
-          throw err;
-        }
+    start() {
+      if (running) return Promise.resolve();
+      if (!starting) {
+        const my = session;
+        starting = begin(my).finally(() => {
+          if (my === session) starting = null;
+        });
       }
-      if (await motion) orientation = watchUp();
-      build();
-      running = true;
-      status(state.target.visible ? 'tracking' : 'searching', '');
+      return starting;
     },
 
     stop() {
+      session++;
+      starting = null;
       running = false;
       release();
       orientation?.stop();
       orientation = null;
       stream?.getTracks().forEach((track) => track.stop());
       stream = null;
+      if (ownFeed) feed.srcObject = null;
       state.target.visible = false;
     },
 

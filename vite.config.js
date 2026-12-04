@@ -14,6 +14,7 @@ export default defineConfig({
         main: 'index.html',
         gallery: 'devtools/gallery.html',
         artest: 'devtools/ar-test.html',
+        inside: 'devtools/inside.html',
       },
     },
   },

@@ -99,6 +99,9 @@ export function createRenderer(canvas, { alpha = false, thickness = 0.0032 } = {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   if (alpha) renderer.setClearColor(0x000000, 0);
   const effect = new OutlineEffect(renderer, { defaultThickness: thickness, defaultColor: new THREE.Color(INK).toArray(), defaultAlpha: 0.9, defaultKeepAlive: true });
+  // OutlineEffect's first pass uses renderer.autoClear = effect.autoClear but never
+  // sets it, so without this frames are drawn over the previous one (pale ghosts).
+  effect.autoClear = true;
   return { renderer, effect };
 }
 
