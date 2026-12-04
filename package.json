@@ -10,7 +10,9 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "wallet-art": "node scripts/wallet-art.mjs"
+    "wallet-art": "node scripts/wallet-art.mjs",
+    "prepare": "node scripts/setup-hooks.mjs",
+    "check": "node scripts/run-checks.mjs"
   },
   "dependencies": {
     "@8thwall/engine-binary": "1.0.0",

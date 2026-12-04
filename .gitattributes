@@ -1,0 +1,14 @@
+# Same line endings for everyone (Windows and Mac), so a file never shows up
+# as "changed" just because an editor rewrote LF as CRLF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.mind binary
+*.glb binary
+*.woff2 binary
+*.pdf binary
+*.pkpass binary
