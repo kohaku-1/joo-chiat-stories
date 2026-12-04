@@ -11,8 +11,14 @@ and from breaking the live site.
 | `dev` | Where finished work comes together and gets tested. Vercel gives it its own preview link. | Only through pull requests from feature branches. |
 | `feat/…`, `fix/…`, `chore/…` | One branch per task, e.g. `feat/onboarding`, `fix/lens-door-tap`. Short-lived: merge it within a few days, then delete it. | Only the person working on it. |
 
-Nobody pushes straight to `main` or `dev`. A git hook (installed by `npm install`)
-stops it on your computer.
+Nobody pushes straight to `main` or `dev`. Three things back this up:
+
+- A git hook (installed by `npm install`) stops the push on your computer.
+- If a commit reaches `main` without a pull request anyway, Vercel does not deploy it
+  (`vercel.json` runs `scripts/vercel-ignore.mjs`), so the live site only changes from
+  merged PRs.
+- CI marks such a commit with a red "Came from a pull request" check, and GitHub emails
+  about the failure, so it gets noticed and moved into a PR.
 
 GitHub can enforce the same rules on the server (PR required, CI must pass and be
 up to date with the target branch, no force-push or deletion), but for a private repo
