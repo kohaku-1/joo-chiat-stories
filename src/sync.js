@@ -1,8 +1,7 @@
 // Optional cloud save. Progress lives in this browser by default; a visitor can
 // choose to save it under a username and load it on another device.
-// Supabase is reached through two database functions (save_progress /
-// load_progress), so the table itself can't be listed or edited directly.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+// The backend is whatever src/cloud/index.js exports (none right now).
+import { cloud } from './cloud/index.js';
 
 const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested', vouchers: 'jcs-vouchers' };
 const USER_KEY = 'jcs-username';
@@ -23,7 +22,7 @@ const write = (k, v) => {
   }
 };
 
-export const cloudEnabled = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
+export const cloudEnabled = () => Boolean(cloud);
 export const normaliseUsername = (s) => s.trim().toLowerCase().replace(/^@/, '');
 export const validUsername = (s) => /^[a-z0-9_]{3,20}$/.test(s);
 
@@ -86,23 +85,14 @@ function applyLocal(data) {
   window.dispatchEvent(new Event('jcs-sync'));
 }
 
-async function rpc(fn, body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`Cloud save failed (${res.status})`);
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
-}
+const pushRemote = (username, data) => cloud.save(username, { ...data, savedAt: Date.now() });
 
-export const loadRemote = (username) => rpc('load_progress', { p_username: username });
+export const loadRemote = (username) => (cloud ? cloud.load(username) : Promise.resolve(null));
 
 // Save this device's progress under a (new or own) username.
 export async function saveAs(username) {
   const data = merge(await loadRemote(username), localSnapshot());
-  await rpc('save_progress', { p_username: username, p_data: { ...data, savedAt: Date.now() } });
+  await pushRemote(username, data);
   write(USER_KEY, username);
   applyLocal(data);
   return data;
@@ -115,7 +105,7 @@ export async function loadInto(username) {
   const data = merge(remote, localSnapshot());
   write(USER_KEY, username);
   applyLocal(data);
-  await rpc('save_progress', { p_username: username, p_data: { ...data, savedAt: Date.now() } });
+  await pushRemote(username, data);
   return data;
 }
 
@@ -126,6 +116,6 @@ export function syncSoon() {
   if (!user || !cloudEnabled()) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    rpc('save_progress', { p_username: user, p_data: { ...localSnapshot(), savedAt: Date.now() } }).catch(() => {});
+    pushRemote(user, localSnapshot()).catch(() => {});
   }, 600);
 }
