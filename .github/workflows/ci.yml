@@ -1,5 +1,6 @@
 # Runs on every pull request and on main/dev: lint, self-checks and a production
-# build. Branch rules require this to pass before a PR can merge.
+# build. Pull requests are tested as merged with their target branch.
+# On main/dev it also flags any commit that did not come from a pull request.
 name: CI
 
 on:
@@ -26,3 +27,24 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run build
+
+  from-pr:
+    name: Came from a pull request
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check the pushed commit belongs to a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for try in 1 2 3 4; do
+            n=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq 'map(select(.merged_at != null)) | length')
+            [ "$n" != "0" ] && { echo "OK: merged through a pull request."; exit 0; }
+            sleep 10
+          done
+          echo "::error::A commit was pushed straight to ${{ github.ref_name }} without a pull request. Please use a feature branch and a PR (see CONTRIBUTING.md)."
+          exit 1
