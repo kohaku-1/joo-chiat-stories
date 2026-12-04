@@ -237,6 +237,26 @@ export const BADGES = {
   },
 };
 
+// Rewards for doing both halves of the season: the Lens stamp at the houses and a
+// hands-on event. CONCEPT ONLY. Old Bibik's Peranakan Kitchen is a real restaurant
+// used as an example partner; it has not agreed to any offer, so the voucher
+// screen says so, shows a SAMPLE watermark and uses an obvious DEMO- code.
+export const REWARDS = {
+  'sago-gula-melaka': {
+    business: 'Old Bibik’s Peranakan Kitchen',
+    address: '328 Joo Chiat Road #01-02, Singapore 427585',
+    near: 'Two minutes’ walk from Koon Seng Road',
+    discount: '50%',
+    offer: '50% off sago gula melaka',
+    dish: 'Chilled sago pearls in coconut milk with gula melaka (palm sugar) syrup.',
+    photo: '/rewards/sago-gula-melaka.jpg',
+    requires: [
+      { kind: 'stamp', id: 'koon-seng', label: 'Heritage Lens stamp at Koon Seng Road', how: 'Point the Heritage Lens at the houses', link: '/lens' },
+      { kind: 'badge', id: 'kueh-chang', label: 'Kueh Chang Maker badge', how: 'Check in at the kueh chang workshop', link: '/event/kueh-chang' },
+    ],
+  },
+};
+
 export const NEXT_SEASON_EVENTS = [
   { title: 'Devil Curry Cook-Along', kind: 'Workshop', when: 'Mar 2027' },
   { title: 'Kristang Words Walk', kind: 'Walk', when: 'Apr 2027' },

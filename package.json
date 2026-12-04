@@ -4,13 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-xr.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-xr.mjs",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "wallet-art": "node scripts/wallet-art.mjs"
   },
   "dependencies": {
+    "@8thwall/engine-binary": "1.0.0",
     "@google/model-viewer": "^4.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

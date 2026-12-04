@@ -20,7 +20,7 @@ const write = (key, value) => {
 };
 
 // Progress that follows a saved username to other devices.
-const SYNCED = new Set(['jcs-stamps', 'jcs-badges', 'jcs-interested']);
+const SYNCED = new Set(['jcs-stamps', 'jcs-badges', 'jcs-interested', 'jcs-vouchers']);
 
 export function useLocalState(key, initial) {
   const [value, setValue] = useState(() => read(key, initial));
@@ -60,4 +60,31 @@ export function useBadges() {
     award: (id) => setBadges((b) => (b[id] ? b : { ...b, [id]: Date.now() })),
     reset: () => setBadges({}),
   };
+}
+
+// The code is plainly a demo: it comes from the claim time, so nobody mistakes it for a real one.
+export const demoCode = (at) => `DEMO-${at.toString(36).slice(-4).toUpperCase()}`;
+
+// Claimed reward vouchers: { [rewardId]: { claimedAt, code, usedAt? } }.
+export function useVouchers() {
+  const [vouchers, setVouchers] = useLocalState('jcs-vouchers', {});
+  return {
+    vouchers,
+    claim: (id) => {
+      const at = Date.now();
+      setVouchers((v) => (v[id] ? v : { ...v, [id]: { claimedAt: at, code: demoCode(at) } }));
+    },
+    markUsed: (id) => {
+      const at = Date.now();
+      setVouchers((v) => (v[id] && !v[id].usedAt ? { ...v, [id]: { ...v[id], usedAt: at } } : v));
+    },
+    reset: () => setVouchers({}),
+  };
+}
+
+// A reward unlocks once every stamp and badge it asks for is collected.
+// Each requirement comes back with `at`, the time it was collected (0 if not yet).
+export function rewardProgress(reward, stamps, badges) {
+  const reqs = reward.requires.map((q) => ({ ...q, at: (q.kind === 'stamp' ? stamps : badges)[q.id] || 0 }));
+  return { reqs, unlocked: reqs.every((q) => q.at) };
 }

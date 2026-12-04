@@ -69,12 +69,12 @@ export default function Home() {
           type="button"
           className="street-entry"
           style={{ '--street-art': `url("${STREET_URL}")` }}
-          onClick={() => navigate('/street')}
+          onClick={() => navigate('/lens')}
         >
           <div>
-            <div className="chips"><span>2020s</span><span>1990s</span><span>1980s</span><span>1960s</span><span>1930s</span></div>
             <h3>Step into Koon Seng Road</h3>
-            <p>Walk the whole street through five eras of Peranakan life, food and festivals. Life-size AR included.</p>
+            <small style={{ display: 'block', marginTop: 2, fontSize: '0.8125rem', fontWeight: 600, opacity: 0.75 }}>1930s to today</small>
+            <p>Point your camera at the houses and watch five eras of Peranakan life come out of them. No camera? Walk the street on screen.</p>
           </div>
           <span className="go"><Icon name="right" /></span>
         </button>

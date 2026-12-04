@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .claude/
+
+# 8th Wall engine, copied from node_modules by scripts/copy-xr.mjs
+public/external/

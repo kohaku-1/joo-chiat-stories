@@ -1,0 +1,53 @@
+/* Printable Heritage Lens card. Page chrome (.print-wrap, .print-toolbar,
+   .no-print) comes from index.css. */
+
+.pm-card {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 32px);
+  display: grid;
+  gap: clamp(10px, 1.6vw, 18px);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+.pm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
+.pm-head h1 { font-size: clamp(1.25rem, 0.9rem + 1.4vw, 1.9rem); }
+.pm-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.pm-brand img { width: 24px; height: 24px; }
+
+/* Crop marks sit in the white border, lined up with the photo's edges. Each
+   corner is the top-left mark mirrored. */
+.pm-target { --pad: clamp(10px, 1.6vw, 18px); --gap: 4px; margin: 0; display: grid; gap: 4px; }
+.pm-frame { position: relative; padding: var(--pad); }
+.pm-frame img { width: 100%; height: auto; }
+.pm-mark { position: absolute; top: 0; left: 0; width: var(--pad); height: var(--pad); }
+.pm-mark::before, .pm-mark::after { content: ''; position: absolute; background: var(--ink); }
+.pm-mark::before { left: 0; top: calc(var(--pad) - 1px); width: calc(var(--pad) - var(--gap)); height: 1px; }
+.pm-mark::after { top: 0; left: calc(var(--pad) - 1px); width: 1px; height: calc(var(--pad) - var(--gap)); }
+.pm-mark.tr { left: auto; right: 0; transform: scaleX(-1); }
+.pm-mark.bl { top: auto; bottom: 0; transform: scaleY(-1); }
+.pm-mark.br { top: auto; left: auto; right: 0; bottom: 0; transform: scale(-1); }
+.pm-target figcaption { padding: 0 var(--pad); text-align: right; font-size: 0.6875rem; color: var(--muted); }
+
+.pm-foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: clamp(12px, 2vw, 24px); }
+.pm-how ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9375rem; }
+.pm-how p { margin-top: 8px; font-size: 0.9375rem; font-weight: 700; color: var(--jade); }
+.pm-qr { width: clamp(96px, 14vw, 132px); height: auto; aspect-ratio: 1; padding: 4px; border: 2px solid var(--jade); border-radius: 10px; }
+
+@media (max-width: 560px) {
+  .pm-foot { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .pm-card { max-width: none; width: 100%; padding: 0; gap: 3mm; box-shadow: none; break-inside: avoid; }
+  .pm-head h1 { font-size: 18pt; }
+  .pm-brand { font-size: 9pt; }
+  /* The photo spans the printable width, less the strip for the crop marks. */
+  .pm-target { --pad: 6mm; --gap: 1.5mm; gap: 1mm; }
+  .pm-target figcaption { font-size: 7pt; }
+  .pm-foot { grid-template-columns: 1fr auto; gap: 8mm; }
+  .pm-how ol, .pm-how p { font-size: 9.5pt; }
+  .pm-qr { width: 28mm; }
+}

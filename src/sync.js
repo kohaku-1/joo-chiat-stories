@@ -2,9 +2,9 @@
 // choose to save it under a username and load it on another device.
 // Supabase is reached through two database functions (save_progress /
 // load_progress), so the table itself can't be listed or edited directly.
-import { SUPABASE_URL, SUPABASE_KEY } from './config';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested' };
+const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested', vouchers: 'jcs-vouchers' };
 const USER_KEY = 'jcs-username';
 
 const read = (k, d) => {
@@ -42,11 +42,13 @@ export function localSnapshot() {
     stamps: read(KEYS.stamps, {}),
     badges: read(KEYS.badges, {}),
     interested: read(KEYS.interested, {}),
+    vouchers: read(KEYS.vouchers, {}),
   };
 }
 
 // Combine two saves: keep everything, and the earliest time for each stamp/badge.
-function merge(a, b) {
+// A voucher keeps its first claim (time and code) and stays used if either side used it.
+export function merge(a, b) {
   a = a || {};
   b = b || {};
   const earliest = (x = {}, y = {}) => {
@@ -54,10 +56,25 @@ function merge(a, b) {
     for (const [k, v] of Object.entries(y)) out[k] = out[k] ? Math.min(out[k], v) : v;
     return out;
   };
+  const vouchers = (x = {}, y = {}) => {
+    const out = { ...x };
+    for (const [k, v] of Object.entries(y)) {
+      const o = out[k];
+      if (!o) {
+        out[k] = v;
+        continue;
+      }
+      const first = v.claimedAt < o.claimedAt ? v : o;
+      const usedAt = o.usedAt && v.usedAt ? Math.min(o.usedAt, v.usedAt) : o.usedAt || v.usedAt;
+      out[k] = { claimedAt: first.claimedAt, code: first.code, ...(usedAt ? { usedAt } : {}) };
+    }
+    return out;
+  };
   return {
     stamps: earliest(a.stamps, b.stamps),
     badges: earliest(a.badges, b.badges),
     interested: { ...(a.interested || {}), ...(b.interested || {}) },
+    vouchers: vouchers(a.vouchers, b.vouchers),
   };
 }
 
@@ -65,6 +82,7 @@ function applyLocal(data) {
   write(KEYS.stamps, data.stamps || {});
   write(KEYS.badges, data.badges || {});
   write(KEYS.interested, data.interested || {});
+  write(KEYS.vouchers, data.vouchers || {});
   window.dispatchEvent(new Event('jcs-sync'));
 }
 

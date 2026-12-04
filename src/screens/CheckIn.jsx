@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
 import { navigate, appUrl } from '../router';
-import { useBadges } from '../store';
-import { BADGES, EVENTS } from '../content';
+import { rewardProgress, useBadges, usePassport } from '../store';
+import { BADGES, EVENTS, REWARDS } from '../content';
 import { BADGE_URL } from '../art/art';
 import { useQr } from './Share';
+import './voucher.css';
 
 // Opened by scanning the host's QR code at the workshop: awards the event badge.
 export function CheckIn({ id }) {
   const badge = BADGES[id];
   const { award, badges } = useBadges();
+  const { stamps } = usePassport();
   const [already] = useState(() => Boolean(badges[id]));
   useEffect(() => {
     if (badge) award(id);
@@ -24,6 +26,10 @@ export function CheckIn({ id }) {
       </div>
     );
   }
+  // A reward that needs this badge and now has everything (the Lens stamp too).
+  const reward = Object.values(REWARDS).find(
+    (r) => r.requires.some((q) => q.kind === 'badge' && q.id === id) && rewardProgress(r, stamps, badges).unlocked,
+  );
   return (
     <div className="screen">
       <TopBar title="Check in" back="/passport" />
@@ -32,6 +38,18 @@ export function CheckIn({ id }) {
         <span className="chip chip-gold">{already ? 'Already collected' : 'Badge collected'}</span>
         <h1>{badge.name}</h1>
         <p>{badge.text}</p>
+        {reward && (
+          <div className="offer-box checkin-reward">
+            <Icon name="ticket" />
+            <div>
+              <b>You’ve unlocked a reward</b>
+              <p>{reward.offer} at {reward.business}. It’s a concept voucher for this prototype.</p>
+              <button type="button" className="link small" onClick={() => navigate('/passport')}>
+                See your reward <Icon name="right" size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/passport')}>
           <Icon name="passport" /> See it in your passport
         </button>

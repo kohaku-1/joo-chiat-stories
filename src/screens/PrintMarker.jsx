@@ -1,11 +1,14 @@
 import Icon from '../components/Icon';
-import { STREET_URL, LOGO_URL } from '../art/art';
+import { LOGO_URL } from '../art/art';
 import { appUrl, navigate } from '../router';
+import { TARGET } from '../world/units';
 import { useQr } from './Share';
+import './print.css';
 
+// A printable stand-in for the real facade, for class demos. The photo is the
+// same image the Lens tracks, so it must print large and undistorted.
 export default function PrintMarker() {
-  const url = appUrl('/lens');
-  const qr = useQr(url, 600);
+  const qr = useQr(appUrl('/lens'), 600);
   return (
     <div className="print-wrap">
       <div className="print-toolbar no-print">
@@ -18,27 +21,43 @@ export default function PrintMarker() {
         </button>
       </div>
 
-      <div className="sheet">
-        <div className="sheet-art">
-          <img src={STREET_URL} alt="Heritage Lens marker: Peranakan terrace houses" />
-        </div>
-        <aside className="sheet-side">
-          <div className="sheet-brand">
+      <article className="pm-card" aria-labelledby="pm-title">
+        <header className="pm-head">
+          <h1 id="pm-title">Heritage Lens card: Koon Seng Road</h1>
+          <span className="pm-brand">
             <img src={LOGO_URL} alt="" />
-            <div>
-              <b>Joo Chiat Stories</b>
-              <span>Heritage Lens · Season 1</span>
-            </div>
+            Joo Chiat Stories
+          </span>
+        </header>
+
+        <figure className="pm-target">
+          <div className="pm-frame">
+            <img
+              src={TARGET.printUrl}
+              width={TARGET.pixels[0]}
+              height={TARGET.pixels[1]}
+              alt="Upper floors of two terrace houses on Koon Seng Road, photographed straight on"
+            />
+            <span className="pm-mark tl" aria-hidden="true" />
+            <span className="pm-mark tr" aria-hidden="true" />
+            <span className="pm-mark bl" aria-hidden="true" />
+            <span className="pm-mark br" aria-hidden="true" />
           </div>
-          <ol>
-            <li>Scan the QR code to open the Lens.</li>
-            <li>Tap <b>Start camera</b>.</li>
-            <li>Point your phone at the <b>pink house</b>.</li>
-          </ol>
-          {qr && <img className="sheet-qr" src={qr} alt="QR code to open the Heritage Lens" />}
-          <small>Illustration made for the Joo Chiat Stories prototype · Team High5</small>
-        </aside>
-      </div>
+          <figcaption>Photo: Koon Seng Road, straightened for tracking.</figcaption>
+        </figure>
+
+        <div className="pm-foot">
+          <div className="pm-how">
+            <ol>
+              <li>Scan the code to open the Heritage Lens.</li>
+              <li>Keep the card flat and well lit, without glare.</li>
+              <li>Tape it upright on a wall and the street grows out towards you. Or lay it on a table and the houses pop up.</li>
+            </ol>
+            <p>On Koon Seng Road, point at the real houses instead.</p>
+          </div>
+          {qr && <img className="pm-qr" src={qr} alt="QR code to open the Heritage Lens" />}
+        </div>
+      </article>
     </div>
   );
 }

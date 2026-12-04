@@ -1,0 +1,179 @@
+/* Era controls for the Heritage Lens: small dark glass that reads over a
+   camera feed. The parent can move both up with --erabar-bottom. */
+
+.erabar, .eranote {
+  --erabar-ease-in: cubic-bezier(0.22, 1, 0.36, 1);
+  --erabar-ease-out: cubic-bezier(0.4, 0, 1, 1);
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  margin-inline: auto;
+  width: fit-content;
+  z-index: 10;
+  color: #fff;
+}
+.erabar { bottom: var(--erabar-bottom, calc(var(--safe-b) + 16px)); }
+/* 40px capsule + 10px gap above it. */
+.eranote { bottom: calc(var(--erabar-bottom, calc(var(--safe-b) + 16px)) + 50px); max-width: min(340px, calc(100% - 32px)); }
+
+.erabar-glass {
+  background: rgba(22, 15, 18, 0.56);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erabar-glass { background: rgba(22, 15, 18, 0.84); }
+}
+
+/* ---------- Capsule ---------- */
+.erabar-capsule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  max-width: 260px;
+  padding: 0 4px;
+  border-radius: 999px;
+}
+/* Buttons are 44px tall inside a 40px capsule: full touch target, slimmer look. */
+.erabar-btn, .erabar-label {
+  height: 44px;
+  margin: -2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 999px;
+  transition: background-color var(--t-fast) var(--ease-ui), transform var(--t-press) var(--ease-ui);
+}
+.erabar-btn { width: 44px; flex: none; display: grid; place-items: center; }
+.erabar-label {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) and (pointer: fine) {
+  .erabar-btn:hover, .erabar-label:hover, .erabar-option:hover, .eranote-head:hover { background: rgba(255, 255, 255, 0.1); }
+}
+
+.erabar-btn:active, .erabar-label:active, .erabar-label[aria-expanded='true'] { background: rgba(255, 255, 255, 0.14); }
+.erabar-btn:active, .erabar-label:active { transform: scale(0.96); }
+
+/* Loop progress: a 2px line along the flat part of the bottom edge. */
+.erabar-progress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  pointer-events: none;
+}
+.erabar-progress span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+}
+
+/* ---------- Jump-to popover ---------- */
+.erabar-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  min-width: 150px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 6px) scale(0.97);
+  transition: opacity 110ms var(--erabar-ease-out), transform 110ms var(--erabar-ease-out), visibility 0s linear 110ms;
+}
+.erabar-menu.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition: opacity 180ms var(--erabar-ease-in), transform 180ms var(--erabar-ease-in), visibility 0s;
+}
+.erabar-option {
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease-ui);
+}
+.erabar-option:active { background: rgba(255, 255, 255, 0.12); }
+.erabar-option[aria-current='true'] { background: rgba(255, 255, 255, 0.16); font-weight: 700; }
+.erabar-option[aria-current='true']::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+
+/* ---------- Era note ---------- */
+.eranote { border-radius: 18px; }
+.eranote-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+/* Stretch the 36px chip's hit area to 44px. */
+.eranote-head::before { content: ''; position: absolute; inset: -4px 0; }
+.eranote-head span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eranote.open .eranote-head { min-height: 44px; font-family: var(--display); font-weight: 400; font-size: 1.0625rem; }
+.eranote-x { opacity: 0.8; }
+.eranote-body { padding: 0 14px 12px; animation: erabar-rise 180ms var(--erabar-ease-in) both; }
+.eranote-body[hidden] { display: none; }
+.eranote-body p { font-size: 0.875rem; line-height: 1.45; }
+.eranote-body small { display: block; margin-top: 6px; font-size: 0.75rem; color: rgba(255, 255, 255, 0.72); }
+@keyframes erabar-rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* Focus ring in gold; the global rule would square off these round controls. */
+.erabar-btn:focus-visible, .erabar-label:focus-visible, .erabar-option:focus-visible, .eranote-head:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.erabar-btn:focus-visible, .erabar-label:focus-visible { border-radius: 999px; }
+.erabar-option:focus-visible { border-radius: 11px; }
+.eranote-head:focus-visible { border-radius: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .erabar-menu, .erabar-menu.open { transform: translate(-50%, 0); }
+  .eranote-body { animation: none; }
+}

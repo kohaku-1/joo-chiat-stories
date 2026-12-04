@@ -1,0 +1,20 @@
+{
+  "imagePath": "/image-targets/koon-seng-facade_luminance.jpg",
+  "metadata": null,
+  "name": "koon-seng-facade",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 494,
+    "width": 940,
+    "height": 1253,
+    "isRotated": true,
+    "originalWidth": 940,
+    "originalHeight": 2240
+  },
+  "resources": {
+    "luminanceImage": "koon-seng-facade_luminance.jpg"
+  },
+  "created": 1796320134628,
+  "updated": 1796320134628
+}

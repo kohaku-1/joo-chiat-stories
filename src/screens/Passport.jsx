@@ -3,11 +3,12 @@ import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
 import SaveProgress from '../components/SaveProgress';
 import { navigate } from '../router';
-import { useBadges, useLocalState, usePassport } from '../store';
+import { useBadges, useLocalState, usePassport, useVouchers } from '../store';
 import { getUsername } from '../sync';
 import { WALLET_HERO_URL, LOGO_URL, STAMP_PERANAKAN_URL, STAMP_EURASIAN_URL, BADGE_URL, BADGE_LOCKED_URL } from '../art/art';
 import { WALLET_PASS_URL, WALLET_ADD_URL, CARD } from '../config';
-import { BADGES } from '../content';
+import { BADGES, REWARDS } from '../content';
+import { RewardCard } from './Voucher';
 
 // iPhone/iPad (including iPadOS, which reports itself as a Mac with touch).
 const isApple = () =>
@@ -25,6 +26,7 @@ const when = (ts) =>
 export default function Passport() {
   const { stamps, has, reset } = usePassport();
   const badgeState = useBadges();
+  const voucherState = useVouchers();
   const [seen, setSeen] = useLocalState('jcs-stamps-seen', {});
   // Stamps collected since the last visit get a "stamped" animation, once.
   const [fresh] = useState(() => [...Object.keys(stamps), ...Object.keys(badgeState.badges)].filter((id) => !seen[id]));
@@ -152,6 +154,16 @@ export default function Passport() {
       </section>
 
       <section className="section">
+        <h2>Rewards</h2>
+        <p className="section-sub">Get the Lens stamp and the workshop badge to unlock a dessert voucher nearby. It’s a concept for this prototype, not a real offer.</p>
+        <div className="stack">
+          {Object.entries(REWARDS).map(([id, r]) => (
+            <RewardCard key={id} id={id} reward={r} stamps={stamps} badges={badgeState.badges} vouchers={voucherState} />
+          ))}
+        </div>
+      </section>
+
+      <section className="section">
         <div className="callout soft">
           <Icon name="sparkle" />
           <div>
@@ -161,9 +173,9 @@ export default function Passport() {
         </div>
       </section>
 
-      {(count > 0 || Object.keys(badgeState.badges).length > 0) && (
+      {(count > 0 || Object.keys(badgeState.badges).length > 0 || Object.keys(voucherState.vouchers).length > 0) && (
         <section className="section">
-          <button type="button" className="link small muted" onClick={() => { reset(); badgeState.reset(); setSeen({}); }}>
+          <button type="button" className="link small muted" onClick={() => { reset(); badgeState.reset(); voucherState.reset(); setSeen({}); }}>
             <Icon name="refresh" size={14} /> Reset demo progress on this device
           </button>
         </section>

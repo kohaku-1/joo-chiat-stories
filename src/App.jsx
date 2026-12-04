@@ -11,6 +11,7 @@ import SeasonTeaser from './screens/SeasonTeaser';
 import Share from './screens/Share';
 import PrintMarker from './screens/PrintMarker';
 import { CheckIn, CheckInQr } from './screens/CheckIn';
+import Voucher from './screens/Voucher';
 
 // The 3D street pulls in three.js, so it loads only when opened.
 const StreetScreen = lazy(() => import('./street/StreetScreen'));
@@ -25,6 +26,7 @@ const ROUTES = [
   [/^\/share$/, () => <Share />],
   [/^\/checkin\/([\w-]+)$/, (m) => <CheckIn id={m[1]} />],
   [/^\/checkin-qr\/([\w-]+)$/, (m) => <CheckInQr id={m[1]} />],
+  [/^\/voucher\/([\w-]+)$/, (m) => <Voucher id={m[1]} />],
 ];
 
 export default function App() {
