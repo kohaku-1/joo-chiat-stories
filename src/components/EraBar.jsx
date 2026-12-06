@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon';
+import { t } from '../i18n';
 import './erabar.css';
 
 // One small capsule for the era loop: play/pause, step, and a tap on the
@@ -48,17 +49,17 @@ export default function EraBar({ eras, index, progress = 0, playing, onSelect, o
       ref={rootRef}
       className="erabar"
       role="group"
-      aria-label="Eras"
+      aria-label={t('erabar.group')}
       onBlur={(e) => {
         if (open && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
       <div className="erabar-capsule erabar-glass" style={{ '--p': Math.min(1, Math.max(0, progress)) }}>
-        <button type="button" className="erabar-btn" onClick={onTogglePlay} aria-label={playing ? 'Pause the eras' : 'Play the eras'}>
+        <button type="button" className="erabar-btn" onClick={onTogglePlay} aria-label={playing ? t('erabar.pause') : t('erabar.play')}>
           <Icon name={playing ? 'pause' : 'play'} size={18} />
         </button>
         {!compact && (
-          <button type="button" className="erabar-btn" onClick={() => onSelect(prev)} aria-label={`Previous era: ${eras[prev].label}`}>
+          <button type="button" className="erabar-btn" onClick={() => onSelect(prev)} aria-label={t('erabar.prev', { era: eras[prev].label })}>
             <Icon name="left" size={18} />
           </button>
         )}
@@ -66,15 +67,20 @@ export default function EraBar({ eras, index, progress = 0, playing, onSelect, o
           ref={labelRef}
           type="button"
           className="erabar-label"
-          aria-label={`${era.label}, choose an era`}
+          aria-label={t('erabar.choose', { era: era.label })}
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((o) => !o)}
         >
-          {era.label}
+          {/* Every label sits in the same grid cell, hidden, so the capsule is as wide as the
+              longest era in this language and the arrows stay put as the eras change. */}
+          <span className="erabar-label-sizer" aria-hidden="true">
+            {eras.map((e) => <span key={e.id}>{e.label}</span>)}
+          </span>
+          <span className="erabar-label-text">{era.label}</span>
         </button>
         {!compact && (
-          <button type="button" className="erabar-btn" onClick={() => onSelect(next)} aria-label={`Next era: ${eras[next].label}`}>
+          <button type="button" className="erabar-btn" onClick={() => onSelect(next)} aria-label={t('erabar.next', { era: eras[next].label })}>
             <Icon name="right" size={18} />
           </button>
         )}
@@ -102,7 +108,7 @@ export default function EraBar({ eras, index, progress = 0, playing, onSelect, o
 export function EraNote({ era, open, onToggle }) {
   const bodyId = useId();
   return (
-    <section className={`eranote erabar-glass ${open ? 'open' : ''}`} aria-label="About this era">
+    <section className={`eranote erabar-glass ${open ? 'open' : ''}`} aria-label={t('erabar.about')}>
       <button type="button" className="eranote-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
         <Icon name="info" size={16} />
         <span>{era.title}</span>
@@ -111,7 +117,7 @@ export function EraNote({ era, open, onToggle }) {
       {/* Keyed so a new era's text arrives with the same short fade. */}
       <div key={era.id} id={bodyId} className="eranote-body" hidden={!open}>
         <p>{era.caption}</p>
-        <small>Source: {era.source}</small>
+        <small>{t('common.source', { source: era.source })}</small>
       </div>
     </section>
   );

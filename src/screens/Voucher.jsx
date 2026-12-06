@@ -4,14 +4,18 @@ import { TopBar } from '../components/Common';
 import { navigate } from '../router';
 import { REWARDS } from '../content';
 import { rewardProgress, useBadges, usePassport, useVouchers } from '../store';
+import { t, langInfo, getLang } from '../i18n';
 import './voucher.css';
 
+// Tamil gets a 24-hour clock: Intl's ta-SG 12-hour times end in the English "PM".
 const when = (ts) =>
-  new Date(ts).toLocaleString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  new Date(ts).toLocaleString(langInfo().htmlLang, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+    ...(getLang() === 'ta' ? { hourCycle: 'h23' } : {}),
+  });
 
 // The partner is a real restaurant that has not agreed to anything, so every voucher says so.
-const disclaimer = (r) =>
-  `Concept voucher for a student prototype. Not a real offer and not redeemable. ${r.business} is an example partner and has not endorsed this project.`;
+const disclaimer = (r) => t('voucher.disclaimer', { business: r.business });
 
 // What a reward needs: done items show when they were collected, the rest say how to get them.
 export function RewardChecklist({ reqs }) {
@@ -23,7 +27,7 @@ export function RewardChecklist({ reqs }) {
           <div>
             <b>{q.label}</b>
             {q.at ? (
-              <span>Collected {when(q.at)}</span>
+              <span>{t('voucher.collectedOn', { when: when(q.at) })}</span>
             ) : (
               <button type="button" className="link small" onClick={() => navigate(q.link)}>
                 {q.how} <Icon name="right" size={14} />
@@ -45,7 +49,7 @@ export function RewardCard({ id, reward, stamps, badges, vouchers }) {
   return (
     <article className={`reward-card is-${state}`}>
       <div className="reward-main">
-        <span className="reward-kicker">Example partner <i>Concept</i></span>
+        <span className="reward-kicker">{t('voucher.examplePartner')} <i>{t('voucher.concept')}</i></span>
         <div className="reward-head">
           {reward.photo && <img className="reward-photo" src={reward.photo} alt="" width="56" height="56" />}
           <div>
@@ -55,30 +59,30 @@ export function RewardCard({ id, reward, stamps, badges, vouchers }) {
         </div>
         {(state === 'locked' || state === 'ready') && (
           <>
-            <p className="reward-lead">{unlocked ? 'You have both:' : 'Unlocks when you have both:'}</p>
+            <p className="reward-lead">{unlocked ? t('voucher.haveBoth') : t('voucher.unlocksWhen')}</p>
             <RewardChecklist reqs={reqs} />
           </>
         )}
         {state === 'ready' && (
           <button type="button" className="btn btn-primary btn-block" onClick={() => { vouchers.claim(id); open(); }}>
-            <Icon name="ticket" /> Claim voucher
+            <Icon name="ticket" /> {t('voucher.claim')}
           </button>
         )}
         {state === 'claimed' && (
           <button type="button" className="btn btn-ghost btn-block" onClick={open}>
-            <Icon name="ticket" /> Open voucher
+            <Icon name="ticket" /> {t('voucher.open')}
           </button>
         )}
         {state === 'used' && (
           <button type="button" className="link small muted" onClick={open}>
-            Used on {when(v.usedAt)}
+            {t('voucher.usedOn', { when: when(v.usedAt) })}
           </button>
         )}
       </div>
       <div className="reward-stub" aria-hidden="true">
         {state === 'locked' ? <Icon name="lock" size={18} /> : null}
         <b>{reward.discount}</b>
-        <span>off</span>
+        <span>{t('voucher.off')}</span>
       </div>
     </article>
   );
@@ -96,15 +100,17 @@ export default function Voucher({ id }) {
   if (!reward) {
     return (
       <div className="screen">
-        <TopBar title="Reward" back="/passport" />
-        <section className="section"><p>That reward couldn’t be found.</p></section>
+        <TopBar title={t('voucher.title')} back="/passport" settings />
+        <section className="section"><p>{t('voucher.notFound')}</p></section>
       </div>
     );
   }
 
   const { reqs, unlocked } = rewardProgress(reward, stamps, badges);
   const v = vouchers[id];
-  const top = <TopBar title="Reward" back="/passport" right={<span className="sample-badge">Sample</span>} />;
+  // The header holds the language and text-size buttons, so the "Sample" label moved onto the
+  // locked card; the voucher itself already says it (watermark, "Example partner", "Demo only").
+  const top = <TopBar title={t('voucher.title')} back="/passport" settings />;
 
   if (!v && !unlocked) {
     return (
@@ -112,9 +118,12 @@ export default function Voucher({ id }) {
         {top}
         <section className="section first">
           <div className="reward-locked">
-            <span className="reward-locked-icon"><Icon name="lock" /></span>
-            <h1>Reward locked</h1>
-            <p>{reward.offer} at {reward.business}, an example partner. Collect both of these to unlock it.</p>
+            <div className="reward-locked-head">
+              <span className="reward-locked-icon"><Icon name="lock" /></span>
+              <span className="sample-badge">{t('common.sample')}</span>
+            </div>
+            <h1>{t('voucher.locked')}</h1>
+            <p>{t('voucher.lockedText', { offer: reward.offer, business: reward.business })}</p>
             <RewardChecklist reqs={reqs} />
           </div>
         </section>
@@ -140,7 +149,7 @@ export default function Voucher({ id }) {
       <section className="section first">
         <article className={`voucher ${v?.usedAt ? 'is-used' : ''}`} aria-labelledby="voucher-offer">
           <div className="voucher-top">
-            <span className="voucher-label">Example partner</span>
+            <span className="voucher-label">{t('voucher.examplePartner')}</span>
             <h1 className="voucher-biz">{reward.business}</h1>
             <p className="voucher-addr"><Icon name="pin" size={14} />{reward.address}</p>
             <p className="voucher-near">{reward.near}</p>
@@ -148,43 +157,43 @@ export default function Voucher({ id }) {
           <div className="voucher-body">
             {v?.usedAt && (
               <span className={`voucher-used ${justUsed ? 'fresh' : ''}`} aria-hidden="true">
-                Used<small>{when(v.usedAt)}</small>
+                {t('voucher.used')}<small>{when(v.usedAt)}</small>
               </span>
             )}
             <h2 id="voucher-offer" className="voucher-offer">{reward.offer}</h2>
             <div className="voucher-dish-row">
-              {reward.photo && <img className="voucher-photo" src={reward.photo} alt="A glass of sago gula melaka" width="72" height="72" />}
+              {reward.photo && <img className="voucher-photo" src={reward.photo} alt={t('voucher.photoAlt')} width="72" height="72" />}
               <p className="voucher-dish">{reward.dish}</p>
             </div>
             <div className="voucher-meta">
               <div>
-                <small>Code</small>
-                {v ? <code className="voucher-code">{v.code}</code> : <span className="voucher-code empty">Claim to get a code</span>}
+                <small>{t('voucher.code')}</small>
+                {v ? <code className="voucher-code">{v.code}</code> : <span className="voucher-code empty">{t('voucher.claimForCode')}</span>}
               </div>
               <div className="voucher-valid">
-                <small>Valid</small>
-                <b>Demo only</b>
+                <small>{t('voucher.valid')}</small>
+                <b>{t('voucher.demoOnly')}</b>
               </div>
             </div>
             <p className="voucher-note"><Icon name="info" size={16} />{disclaimer(reward)}</p>
           </div>
-          <span className="voucher-mark" aria-hidden="true">Sample</span>
+          <span className="voucher-mark" aria-hidden="true">{t('common.sample')}</span>
         </article>
       </section>
 
       <section className="section voucher-actions">
         {!v && (
           <button type="button" className="btn btn-primary btn-block btn-lg" onClick={() => claim(id)}>
-            <Icon name="ticket" /> Claim voucher
+            <Icon name="ticket" /> {t('voucher.claim')}
           </button>
         )}
         {v && !v.usedAt && (
           <button type="button" className="btn btn-primary btn-block btn-lg" onClick={openRedeem}>
-            Redeem (demo)
+            {t('voucher.redeem')}
           </button>
         )}
         <p className="voucher-status" role="status">
-          {v?.usedAt ? `Marked as used on ${when(v.usedAt)}. This is a demo, so nothing was issued.` : ''}
+          {v?.usedAt ? t('voucher.markedUsed', { when: when(v.usedAt) }) : ''}
         </p>
       </section>
 
@@ -196,11 +205,11 @@ export default function Voucher({ id }) {
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}
       >
         <div className="voucher-dialog-inner">
-          <h2 id="redeem-title">At the counter</h2>
-          <p id="redeem-text">In a live version, staff would mark this as used at the counter. Nothing is issued in this prototype.</p>
+          <h2 id="redeem-title">{t('voucher.dialogTitle')}</h2>
+          <p id="redeem-text">{t('voucher.dialogText')}</p>
           <div className="voucher-dialog-actions">
-            <button type="button" ref={confirm} className="btn btn-primary btn-block" onClick={use}>Mark as used (demo)</button>
-            <button type="button" className="btn btn-ghost btn-block" onClick={close}>Cancel</button>
+            <button type="button" ref={confirm} className="btn btn-primary btn-block" onClick={use}>{t('voucher.markUsed')}</button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={close}>{t('common.cancel')}</button>
           </div>
         </div>
       </dialog>

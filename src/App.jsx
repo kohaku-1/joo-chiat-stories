@@ -11,10 +11,11 @@ import Share from './screens/Share';
 import PrintMarker from './screens/PrintMarker';
 import { CheckIn, CheckInQr } from './screens/CheckIn';
 import Voucher from './screens/Voucher';
+import { t } from './i18n';
 
 // The Lens pulls in three.js and the AR trackers, so it loads only when opened.
 const Lens = lazy(() => import('./screens/Lens'));
-const lensLoading = <div className="lens lens-loading"><p>Opening the Heritage Lens…</p></div>;
+const lensLoading = () => <div className="lens lens-loading"><p>{t('app.openingLens')}</p></div>;
 
 const ROUTES = [
   [/^\/$/, () => <Home />],
@@ -44,7 +45,7 @@ export default function App() {
   // /street was the old on-screen time machine; it now opens the Lens in walk mode.
   if (route.startsWith('/lens') || route.startsWith('/street')) {
     return (
-      <Suspense fallback={lensLoading}>
+      <Suspense fallback={lensLoading()}>
         <Lens walk={route.startsWith('/street')} />
       </Suspense>
     );

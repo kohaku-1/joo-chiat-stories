@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon';
 import { cloudEnabled, forgetUsername, getUsername, loadInto, loadRemote, normaliseUsername, saveAs, validUsername } from '../sync';
+import { t } from '../i18n';
 
 // Progress is kept on this device by default. Saving under a username is optional
 // and lets a visitor carry on from another phone or computer.
+// The half-typed username lives outside React so a language switch (which remounts the
+// screen) does not wipe it.
+let draft = '';
+
 export default function SaveProgress() {
   const [user, setUser] = useState(getUsername);
-  const [name, setName] = useState('');
+  const [name, setNameState] = useState(() => draft);
+  const setName = (value) => {
+    draft = value;
+    setNameState(value);
+  };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState(null);
@@ -24,10 +33,10 @@ export default function SaveProgress() {
       <div className="save-card saved">
         <span className="save-icon"><Icon name="check" size={18} /></span>
         <div>
-          <b>Saved as @{user}</b>
-          <p>Your stamps and badges sync to this username. On another device, load @{user} to carry on.</p>
+          <b>{t('save.savedAs', { name: user })}</b>
+          <p>{t('save.savedText', { name: user })}</p>
           <button type="button" className="link small" onClick={() => { forgetUsername(); setUser(null); setMsg(''); }}>
-            Stop syncing on this device
+            {t('save.stop')}
           </button>
         </div>
       </div>
@@ -37,7 +46,7 @@ export default function SaveProgress() {
   const run = async (mode) => {
     const u = normaliseUsername(name);
     if (!validUsername(u)) {
-      setMsg('Use 3–20 letters, numbers or underscores.');
+      setMsg(t('save.invalid'));
       return;
     }
     setBusy(true);
@@ -47,21 +56,22 @@ export default function SaveProgress() {
         const existing = await loadRemote(u);
         if (existing) {
           setConfirm(u);
-          setMsg(`@${u} already has saved progress. If it’s yours, load it here. If not, pick another name.`);
+          setMsg(t('save.taken', { name: u }));
           return;
         }
         await saveAs(u);
       } else {
         const data = await loadInto(u);
         if (!data) {
-          setMsg(`Nothing is saved under @${u} yet. Tap “Save” to start one.`);
+          setMsg(t('save.nothing', { name: u, save: t('save.save') }));
           return;
         }
       }
       setConfirm(null);
+      setName('');
       setUser(u);
     } catch {
-      setMsg('Couldn’t reach the save server. Your progress is still safe on this device.');
+      setMsg(t('save.offline'));
     } finally {
       setBusy(false);
     }
@@ -69,8 +79,8 @@ export default function SaveProgress() {
 
   return (
     <div className="save-card">
-      <b>Keep your progress</b>
-      <p>Stamps and badges are saved on this device. Add a username to keep them on any device.</p>
+      <b>{t('save.title')}</b>
+      <p>{t('save.text')}</p>
       <label className="username-field">
         <span>@</span>
         <input
@@ -80,32 +90,32 @@ export default function SaveProgress() {
           autoCorrect="off"
           spellCheck="false"
           maxLength={21}
-          placeholder="your_username"
+          placeholder={t('save.placeholder')}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
             setConfirm(null);
             setMsg('');
           }}
-          aria-label="Username"
+          aria-label={t('save.username')}
         />
       </label>
       <div className="save-actions">
         {confirm ? (
           <button type="button" className="btn btn-primary grow" disabled={busy} onClick={() => run('load')}>
-            Yes, it’s mine: load it
+            {t('save.confirmLoad')}
           </button>
         ) : (
           <button type="button" className="btn btn-primary grow" disabled={busy || !name.trim()} onClick={() => run('save')}>
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? t('save.saving') : t('save.save')}
           </button>
         )}
         <button type="button" className="btn btn-ghost" disabled={busy || !name.trim()} onClick={() => run('load')}>
-          Load
+          {t('save.load')}
         </button>
       </div>
       {msg && <p className="save-msg" role="status">{msg}</p>}
-      <p className="save-note"><Icon name="info" size={14} /> No password: anyone who knows the username can load it, so don’t use your real name.</p>
+      <p className="save-note"><Icon name="info" size={14} /> {t('save.note')}</p>
     </div>
   );
 }

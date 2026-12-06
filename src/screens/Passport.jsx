@@ -7,21 +7,29 @@ import { useBadges, useLocalState, usePassport, useVouchers } from '../store';
 import { getUsername } from '../sync';
 import { WALLET_HERO_URL, LOGO_URL, STAMP_PERANAKAN_URL, STAMP_EURASIAN_URL, BADGE_URL, BADGE_LOCKED_URL } from '../art/art';
 import { WALLET_PASS_URL, WALLET_ADD_URL, CARD } from '../config';
-import { BADGES, REWARDS } from '../content';
+import { BADGES, REWARDS, SEASONS, SPOTS } from '../content';
 import { RewardCard } from './Voucher';
+import { t, langInfo, getLang } from '../i18n';
+import './passport.css';
 
 // iPhone/iPad (including iPadOS, which reports itself as a Mac with touch).
 const isApple = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+// Names and streets come from SPOTS at render, so they follow the current language.
 const STAMPS = [
-  { id: 'koon-seng', name: 'Peranakan Houses', where: 'Koon Seng Road', img: STAMP_PERANAKAN_URL, open: true },
-  { id: 'eurasian-quarter', name: 'Eurasian Quarter', where: 'Ceylon Road · from Mar 2027', img: STAMP_EURASIAN_URL, open: false },
+  { id: 'koon-seng', img: STAMP_PERANAKAN_URL, open: true },
+  { id: 'eurasian-quarter', img: STAMP_EURASIAN_URL, open: false, from: '2027-03-01' },
 ];
 
+// Tamil gets a 24-hour clock: Intl's ta-SG 12-hour times end in the English "PM".
 const when = (ts) =>
-  new Date(ts).toLocaleString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  new Date(ts).toLocaleString(langInfo().htmlLang, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+    ...(getLang() === 'ta' ? { hourCycle: 'h23' } : {}),
+  });
+const monthYear = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(langInfo().htmlLang, { month: 'short', year: 'numeric' });
 
 export default function Passport() {
   const { stamps, has, reset } = usePassport();
@@ -46,7 +54,7 @@ export default function Passport() {
 
   return (
     <div className="screen">
-      <TopBar title="Heritage Passport" />
+      <TopBar title={t('passport.title')} settings />
 
       <section className="section first">
         <div className={`pass-card gold ${collectedAt ? '' : 'unclaimed'}`}>
@@ -56,43 +64,43 @@ export default function Passport() {
               <span>Joo Chiat<br /><em>Stories</em></span>
             </div>
             <div className="pass-field right">
-              <small>No.</small>
+              <small>{t('passport.card.no')}</small>
               <b className="pass-no">{CARD.number}</b>
             </div>
           </div>
           <div className="pass-strip" style={{ backgroundImage: `url("${WALLET_HERO_URL}")` }}>
-            <small>{CARD.edition} · {CARD.season}</small>
-            <strong>Peranakan</strong>
+            <small>{t('passport.card.edition')} · {t('passport.card.season', { number: SEASONS.peranakan.number })}</small>
+            <strong>{t('passport.card.peranakan')}</strong>
           </div>
           <div className="pass-row">
             <div className="pass-field">
-              <small>Collected at</small>
-              <b>{CARD.place}</b>
+              <small>{t('passport.card.collectedAt')}</small>
+              <b>{SPOTS['koon-seng'].street}</b>
             </div>
             <div className="pass-field right">
-              <small>Collected</small>
-              <b>{collectedAt ? when(collectedAt) : 'Not yet'}</b>
+              <small>{t('passport.card.collected')}</small>
+              <b>{collectedAt ? when(collectedAt) : t('passport.card.notYet')}</b>
             </div>
           </div>
           <div className="pass-foot-row">
-            <span>Collector: {user ? `@${user}` : 'this device'}</span>
-            <span>{count} of {STAMPS.length} stamps</span>
+            <span>{t('passport.card.collector', { name: user ? `@${user}` : t('passport.card.thisDevice') })}</span>
+            <span>{t('passport.card.stamps', { count, total: STAMPS.length })}</span>
           </div>
         </div>
         {!collectedAt && (
-          <p className="pass-hint"><Icon name="scan" size={14} /> Scan the Peranakan houses with the Lens to claim card No. {CARD.number}.</p>
+          <p className="pass-hint"><Icon name="scan" size={14} /> {t('passport.hint', { number: CARD.number })}</p>
         )}
         {WALLET_PASS_URL &&
           (apple ? (
             <a className="btn btn-wallet btn-block" href={WALLET_ADD_URL || WALLET_PASS_URL}>
-              <Icon name="wallet" /> Add to Apple Wallet
+              <Icon name="wallet" /> {t('passport.wallet.apple')}
             </a>
           ) : (
             <>
               <a className="btn btn-wallet btn-block" href={WALLET_PASS_URL} target="_blank" rel="noreferrer">
-                <Icon name="wallet" /> Get the Wallet card
+                <Icon name="wallet" /> {t('passport.wallet.get')}
               </a>
-              <p className="wallet-note">The card is for Apple Wallet. On other phones the link shows it with its QR code.</p>
+              <p className="wallet-note">{t('passport.wallet.note')}</p>
             </>
           ))}
       </section>
@@ -102,10 +110,11 @@ export default function Passport() {
       </section>
 
       <section className="section">
-        <h2>Your stamps</h2>
+        <h2>{t('passport.stamps')}</h2>
         <div className="stamp-grid">
           {STAMPS.map((s) => {
             const got = has(s.id);
+            const spot = SPOTS[s.id];
             return (
               <button
                 type="button"
@@ -117,8 +126,8 @@ export default function Passport() {
                   <img src={s.img} alt="" />
                   {!s.open && <span className="stamp-lock"><Icon name="lock" size={18} /></span>}
                 </div>
-                <b>{s.name}</b>
-                <span>{got ? when(stamps[s.id]) : s.open ? 'Scan to collect' : s.where}</span>
+                <b>{spot.name}</b>
+                <span>{got ? when(stamps[s.id]) : s.open ? t('passport.scanToCollect') : t('passport.stampFrom', { street: spot.street, date: monthYear(s.from) })}</span>
               </button>
             );
           })}
@@ -126,7 +135,7 @@ export default function Passport() {
       </section>
 
       <section className="section">
-        <h2>Event badges</h2>
+        <h2>{t('passport.badges')}</h2>
         <div className="stamp-grid">
           {Object.entries(BADGES).map(([id, b]) => {
             const got = badgeState.has(id);
@@ -147,15 +156,15 @@ export default function Passport() {
           })}
           <div className="stamp badge soon">
             <div className="stamp-img badge-img"><img src={BADGE_LOCKED_URL} alt="" /></div>
-            <b>More each season</b>
-            <span>One badge per hands-on event</span>
+            <b>{t('passport.moreBadges')}</b>
+            <span>{t('passport.moreBadgesText')}</span>
           </div>
         </div>
       </section>
 
       <section className="section">
-        <h2>Rewards</h2>
-        <p className="section-sub">Get the Lens stamp and the workshop badge to unlock a dessert voucher nearby. It’s a concept for this prototype, not a real offer.</p>
+        <h2>{t('passport.rewards')}</h2>
+        <p className="section-sub">{t('passport.rewardsSub')}</p>
         <div className="stack">
           {Object.entries(REWARDS).map(([id, r]) => (
             <RewardCard key={id} id={id} reward={r} stamps={stamps} badges={badgeState.badges} vouchers={voucherState} />
@@ -167,8 +176,8 @@ export default function Passport() {
         <div className="callout soft">
           <Icon name="sparkle" />
           <div>
-            <b>Heritage Hunt, coming soon</b>
-            <p>Fun-fact pins will appear near hidden spots as you walk around. Collect them here each season.</p>
+            <b>{t('passport.hunt.title')}</b>
+            <p>{t('passport.hunt.text')}</p>
           </div>
         </div>
       </section>
@@ -176,7 +185,7 @@ export default function Passport() {
       {(count > 0 || Object.keys(badgeState.badges).length > 0 || Object.keys(voucherState.vouchers).length > 0) && (
         <section className="section">
           <button type="button" className="link small muted" onClick={() => { reset(); badgeState.reset(); voucherState.reset(); setSeen({}); }}>
-            <Icon name="refresh" size={14} /> Reset demo progress on this device
+            <Icon name="refresh" size={14} /> {t('passport.reset')}
           </button>
         </section>
       )}

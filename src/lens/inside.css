@@ -31,9 +31,10 @@
   background: rgba(20, 14, 16, 0.62); border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .inside-label-short { display: none; }
-/* Phones: the label takes its own row under the back button, one line. */
+/* Phones: the label takes its own row under the back button. It wraps instead of
+   being cut off when a translation or a bigger text size makes it longer than a line. */
 @media (max-width: 560px) {
-  .inside-label { flex-basis: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; border-radius: 999px; }
+  .inside-label { flex-basis: auto; max-width: 100%; text-wrap: balance; }
   .inside-label-short { display: inline; }
   .inside-label-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
@@ -53,8 +54,12 @@
 
 .inside-rooms {
   position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b, 0px) + 16px); z-index: 3;
-  display: flex; justify-content: center; gap: 6px; padding: 0 12px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 6px; padding: 0 12px; overflow-x: auto; scrollbar-width: none;
 }
+/* Centred while the rooms fit; when longer labels overflow, auto margins (unlike
+   justify-content: center) keep the first room reachable by scrolling. */
+.inside-rooms > :first-child { margin-left: auto; }
+.inside-rooms > :last-child { margin-right: auto; }
 .inside-rooms button {
   flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(20, 14, 16, 0.62); color: #fff;

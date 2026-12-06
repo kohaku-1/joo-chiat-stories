@@ -4,17 +4,21 @@
 // Colour stays in every era: the street was never sepia. What changes is the
 // paint (fresh lime-wash pastels in the 1930s, weathered paint in the 1980s,
 // restored colours after 1993), the light, and who is out on the street.
+//
+// label, title and caption (and the 2020s `years`) are getters that read the
+// current language: era.<id>.label / .title / .caption in src/i18n/content/*.js.
+// Sources stay untranslated. Ids, colours and the rest stay plain.
+import { t } from '../i18n/core.js';
 
 export const ERA_SECONDS = 12;
 
 export const ERAS = [
   {
     id: '2020s',
-    label: '2020s',
-    years: 'Today',
-    title: 'Heritage Town',
-    caption:
-      'Singapore’s first Heritage Town (2011). Visitors come for the colours, but the kueh and the family stories are still here.',
+    get label() { return t('era.2020s.label'); },
+    get years() { return t('era.2020s.years'); },
+    get title() { return t('era.2020s.title'); },
+    get caption() { return t('era.2020s.caption'); },
     source: 'NHB; URA Historic East (2025)',
     walls: ['#8FD4B9', '#9CC6EC', '#F4A5C4', '#F6D27A', '#C8B6EA', '#F7AE88', '#6CC7A8', '#8BC8EE'],
     shutters: ['#2E7D74', '#3D6FA0', '#B8377A', '#2E7D74', '#7A4FB0'],
@@ -28,11 +32,10 @@ export const ERAS = [
   },
   {
     id: '1990s',
-    label: '1990s',
+    get label() { return t('era.1990s.label'); },
     years: '1993–1999',
-    title: 'Saved by conservation',
-    caption:
-      'On 23 July 1993 Joo Chiat became a conservation area. Facades are restored, not replaced; in 1999 No. 19 Koon Seng Road won a URA heritage award.',
+    get title() { return t('era.1990s.title'); },
+    get caption() { return t('era.1990s.caption'); },
     source: 'URA Joo Chiat Conservation Area; URA 19 Koon Seng Road',
     walls: ['#93D3B8', '#F2C9A0', '#F2A7C3', '#B9D8A4', '#9CC3E6', '#F4D68E', '#C9B8E4', '#F0B49C'],
     shutters: ['#2E7D74', '#3D6FA0', '#2E7D74', '#9C3D5E', '#3D6FA0'],
@@ -46,11 +49,10 @@ export const ERAS = [
   },
   {
     id: '1980s',
-    label: '1980s',
+    get label() { return t('era.1980s.label'); },
     years: '1980–1989',
-    title: 'Changing times',
-    caption:
-      'The sea has been reclaimed for Marine Parade and its new flats. Shopping centres change how people shop, and old coffee shops and bakeries begin to close.',
+    get title() { return t('era.1980s.title'); },
+    get caption() { return t('era.1980s.caption'); },
     source: 'URA Historic East (2025); NLB Marine Parade; BiblioAsia (2010)',
     walls: ['#A9D6C2', '#E9C9A6', '#E6B4C2', '#BFD8B0', '#B4CDE4', '#EDD69E', '#CDBFE0', '#E8BCA8'],
     shutters: ['#3F7A6E', '#6B4E3A', '#3F6A8E', '#8A4A5E', '#3F7A6E'],
@@ -64,11 +66,10 @@ export const ERAS = [
   },
   {
     id: '1960s',
-    label: '1950s–60s',
+    get label() { return t('era.1960s.label'); },
     years: '1950–1969',
-    title: 'Street life',
-    caption:
-      'Pushcart hawkers ply the streets, a bamboo “tok tok” calls out the noodle man, Nyonya kueh chang sells from a stall under a banyan tree, and Lunar New Year ends in firecrackers.',
+    get title() { return t('era.1960s.title'); },
+    get caption() { return t('era.1960s.caption'); },
     source: 'NHB Street Corner Heritage Galleries; Roots Memories Through the Decades',
     walls: ['#A8DCC4', '#F3D9A4', '#AFCDEB', '#F2B9C6', '#C6E0A8', '#F5E1A8', '#B9E0DA', '#F1C49E'],
     shutters: ['#2F6B57', '#7A4630', '#2F6B57', '#34628A', '#7A4630'],
@@ -83,11 +84,10 @@ export const ERAS = [
   },
   {
     id: '1930s',
-    label: '1930s',
+    get label() { return t('era.1930s.label'); },
     years: '1930–1939',
-    title: 'The Peranakans arrive',
-    caption:
-      'Peranakan families move here from crowded Neil Road and Tanjong Pagar. In 1934 Lorong E East Coast is renamed Koon Seng Road. Rempah is pounded by hand.',
+    get title() { return t('era.1930s.title'); },
+    get caption() { return t('era.1930s.caption'); },
     source: 'URA Historic East (2025); URA 19 Koon Seng Road; NHB ICH',
     walls: ['#B5E2C8', '#F6E1A6', '#B7D7F0', '#F7C3CC', '#D2E8B0', '#F8E6BC', '#C2E6E0', '#F5CDA6'],
     shutters: ['#2F6B57', '#2F6B57', '#34628A', '#7A4630', '#2F6B57'],
@@ -102,96 +102,98 @@ export const ERAS = [
 ];
 
 // Facts shown when a person or scene is tapped. Short; source after each.
+// fact.<key>.title / .text; the two non-citation labels (sample event, illustrative
+// scene) are translated as fact.workshop.source and fact.inside.source.
 export const FACTS = {
   rempah: {
-    title: 'Pounding rempah',
-    text: 'Rempah, the spice paste at the heart of Nyonya cooking, was pounded by hand in a stone batu lesong. Tradition says a mother-in-law could judge a bride by the sound.',
+    get title() { return t('fact.rempah.title'); },
+    get text() { return t('fact.rempah.text'); },
     source: 'NHB ICH: Peranakan Cuisine in Singapore',
   },
   steam: {
-    title: 'Kueh over charcoal',
-    text: 'Kueh were steamed or baked over charcoal. Pandan, coconut and gula melaka flavour most of them; butterfly pea flower turns them blue.',
+    get title() { return t('fact.steam.title'); },
+    get text() { return t('fact.steam.text'); },
     source: 'NHB ICH: Kueh',
   },
   angku: {
-    title: 'Ang ku kueh',
-    text: 'Pressed in carved wooden moulds, red tortoise-shaped ang ku kueh mark weddings and a baby’s first month. The tortoise stands for long life.',
+    get title() { return t('fact.angku.title'); },
+    get text() { return t('fact.angku.text'); },
     source: 'NHB ICH: Kueh',
   },
   tingkat: {
-    title: 'The tingkat',
-    text: 'Stacked tiffin carriers kept home-cooked dishes warm on the way to family and neighbours. Peranakan families were the first customers of shops like Kway Guan Huat Popiah (1938).',
+    get title() { return t('fact.tingkat.title'); },
+    get text() { return t('fact.tingkat.text'); },
     source: 'NHB Street Corner Heritage Galleries',
   },
   toktok: {
-    title: '“Tok tok” noodles',
-    text: 'After the war, noodle pushcarts plied Joo Chiat’s streets. A boy ran ahead striking a bamboo clapper, “tok tok”, so families knew the noodle man was coming.',
+    get title() { return t('fact.toktok.title'); },
+    get text() { return t('fact.toktok.text'); },
     source: 'NHB Street Corner Heritage Galleries (Fei Fei Wanton Noodle)',
   },
   kuehchang: {
-    title: 'Kueh chang under a banyan tree',
-    text: 'Kim Choo Kueh Chang began in 1945 as a stall under a banyan tree at Joo Chiat Place, selling Nyonya rice dumplings. The family still makes them by hand.',
+    get title() { return t('fact.kuehchang.title'); },
+    get text() { return t('fact.kuehchang.text'); },
     source: 'NHB Street Corner Heritage Galleries',
   },
   hawker: {
-    title: 'Street food on foot',
-    text: 'Hawkers from nearby Kampong Amber were known for mee rebus, nasi lemak and lontong, carried from street to street.',
+    get title() { return t('fact.hawker.title'); },
+    get text() { return t('fact.hawker.text'); },
     source: 'URA Historic East (2025)',
   },
   firecrackers: {
-    title: 'Lunar New Year',
-    text: 'Families set off firecrackers outside their homes and shops to welcome the new year. Red lanterns and visits to relatives followed.',
+    get title() { return t('fact.firecrackers.title'); },
+    get text() { return t('fact.firecrackers.text'); },
     source: 'Roots: Memories Through the Decades',
   },
   tokpanjang: {
-    title: 'Tok panjang',
-    text: 'For celebrations, Peranakan families laid out a tok panjang, a long table of dishes. Restaurants like Guan Hoe Soon (1953) cooked these feasts in family homes.',
+    get title() { return t('fact.tokpanjang.title'); },
+    get text() { return t('fact.tokpanjang.text'); },
     source: 'NHB Street Corner Heritage Galleries',
   },
   trishaw: {
-    title: 'Getting around',
-    text: 'By the 1920s, taxis, trishaws and several bus companies served Tanjong Katong, and new roads were built for the growing suburb.',
+    get title() { return t('fact.trishaw.title'); },
+    get text() { return t('fact.trishaw.text'); },
     source: 'URA Historic East (2025)',
   },
   play: {
-    title: 'Street games',
-    text: 'Children played in the lanes and front yards: kicking a feathered chapteh, tossing five stones, chasing bicycles.',
+    get title() { return t('fact.play.title'); },
+    get text() { return t('fact.play.text'); },
     source: 'Roots: Memories Through the Decades',
   },
   moving: {
-    title: 'Moving out',
-    text: 'Land reclamation from the 1960s to 1985 pushed the coast away, and Marine Parade’s new flats drew families out of the old houses.',
+    get title() { return t('fact.moving.title'); },
+    get text() { return t('fact.moving.text'); },
     source: 'NLB Marine Parade; URA Historic East (2025)',
   },
   tolet: {
-    title: 'Rising rents',
-    text: 'When rent control ended, rents rose and many old coffee shops and bakeries in Katong had to close.',
+    get title() { return t('fact.tolet.title'); },
+    get text() { return t('fact.tolet.text'); },
     source: 'BiblioAsia (2010): Chin Mee Chin',
   },
   restore: {
-    title: 'Restored, not replaced',
-    text: 'Under conservation rules, owners need permission before changing a facade. Craftsmen repair the plasterwork, shutters and tiles.',
+    get title() { return t('fact.restore.title'); },
+    get text() { return t('fact.restore.text'); },
     source: 'URA Joo Chiat Conservation Area',
   },
   award: {
-    title: 'A heritage award',
-    text: 'No. 19 Koon Seng Road won a URA Architectural Heritage Award in 1999 for its Straits Eclectic facade.',
+    get title() { return t('fact.award.title'); },
+    get text() { return t('fact.award.text'); },
     source: 'URA: 19 Koon Seng Road',
   },
   tourists: {
-    title: 'These are homes',
-    text: 'Many of these houses are still lived in. Admire them from the road, keep gates clear and ask before photographing people.',
+    get title() { return t('fact.tourists.title'); },
+    get text() { return t('fact.tourists.text'); },
     source: 'Team High5 field research (2026)',
   },
   workshop: {
-    title: 'Kueh chang workshop',
-    text: 'This Saturday: learn to fold and tie Nyonya rice dumplings with a heritage kueh chang maker.',
-    source: 'Sample event',
+    get title() { return t('fact.workshop.title'); },
+    get text() { return t('fact.workshop.text'); },
+    get source() { return t('fact.workshop.source'); },
     link: '/event/kueh-chang',
   },
   inside: {
-    title: 'Step inside',
-    text: 'Tap a front door to look inside a Peranakan family home of the 1930s.',
-    source: 'Illustrative scene based on museum sources',
+    get title() { return t('fact.inside.title'); },
+    get text() { return t('fact.inside.text'); },
+    get source() { return t('fact.inside.source'); },
   },
 };

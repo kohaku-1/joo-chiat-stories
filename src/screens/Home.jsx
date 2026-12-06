@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import Icon from '../components/Icon';
+import SettingsMenu from '../components/SettingsMenu';
 import { EventCard, SpotCard } from '../components/Common';
 import { navigate } from '../router';
 import { SEASONS, CURRENT_SEASON, SPOTS, upcoming } from '../content';
 import { STREET_URL, AZULEJO_URL, LOGO_URL, STAMP_PERANAKAN_URL } from '../art/art';
 import { usePassport } from '../store';
+import { t } from '../i18n';
 
+// [icon, key] -> home.step.<key>.title / .text
 const STEPS = [
-  ['scan', 'Scan', 'Point the Lens at the Koon Seng Road houses'],
-  ['book', 'Look back', 'Watch five eras grow out of the houses'],
-  ['calendar', 'Join in', 'Go to the event happening right there'],
+  ['scan', 'scan'],
+  ['book', 'lookBack'],
+  ['calendar', 'joinIn'],
 ];
 
 // The hero entrance plays once per visit, not every time Home is shown.
@@ -29,46 +32,49 @@ export default function Home() {
 
   return (
     <div className={`screen home ${intro ? 'intro' : ''}`}>
-      <header className="topbar">
+      <header className="topbar home-top">
         <div className="brand">
           <img src={LOGO_URL} alt="" />
           <span>Joo Chiat Stories</span>
         </div>
-        <button type="button" className="icon-btn" onClick={() => navigate('/share')} aria-label="Show a QR code to share the app">
-          <Icon name="qr" />
-        </button>
+        <div className="topbar-actions">
+          <SettingsMenu />
+          <button type="button" className="icon-btn" onClick={() => navigate('/share')} aria-label={t('home.shareQr')}>
+            <Icon name="qr" />
+          </button>
+        </div>
       </header>
 
       <section className="hero">
         <div className="hero-top">
-          <span className="chip chip-gold">Now · Season {season.number}</span>
+          <span className="chip chip-gold">{t('home.seasonNow', { number: season.number })}</span>
           <span className="hero-dates">{season.dates}</span>
         </div>
         <h1>{season.name}</h1>
         <p>{season.tagline}</p>
         <div className="hero-art">
-          <img src={STREET_URL} alt="Illustration of colourful Peranakan terrace houses" />
+          <img src={STREET_URL} alt={t('home.heroAlt')} />
         </div>
         <button type="button" className="btn btn-primary btn-block btn-lg lens-cta" onClick={() => navigate('/lens')}>
-          <Icon name="scan" /> Open Heritage Lens
+          <Icon name="scan" /> {t('home.openLens')}
         </button>
         <button type="button" className="link small hero-walk" onClick={() => navigate('/lens?mode=walk')}>
-          <Icon name="street" size={16} /> No camera? Walk the street
+          <Icon name="street" size={16} /> {t('home.walk')}
         </button>
       </section>
 
-      <section className="steps" aria-label="How it works">
-        {STEPS.map(([icon, title, text]) => (
-          <div className="step" key={title}>
+      <section className="steps" aria-label={t('home.howItWorks')}>
+        {STEPS.map(([icon, key]) => (
+          <div className="step" key={key}>
             <div className="step-icon"><Icon name={icon} /></div>
-            <b>{title}</b>
-            <span>{text}</span>
+            <b>{t(`home.step.${key}.title`)}</b>
+            <span>{t(`home.step.${key}.text`)}</span>
           </div>
         ))}
       </section>
 
       <section className="section">
-        <div className="section-head"><h2>Spots in the Lens</h2></div>
+        <div className="section-head"><h2>{t('home.spotsTitle')}</h2></div>
         <div className="stack">
           {Object.values(SPOTS).map((s) => (
             <SpotCard key={s.id} spot={s} scanned={Boolean(stamps[s.id])} />
@@ -78,12 +84,12 @@ export default function Home() {
 
       <section className="section">
         <div className="section-head">
-          <h2>Coming up</h2>
+          <h2>{t('home.comingUp')}</h2>
           <button type="button" className="link" onClick={() => navigate('/events')}>
-            All events <Icon name="right" size={16} />
+            {t('home.allEvents')} <Icon name="right" size={16} />
           </button>
         </div>
-        <p className="section-sub">Every other Saturday, at the spots in the Lens.</p>
+        <p className="section-sub">{t('home.comingUpSub')}</p>
         <div className="stack">
           {events.map((e) => <EventCard key={e.id} event={e} />)}
         </div>
@@ -93,8 +99,8 @@ export default function Home() {
         <button type="button" className="passport-mini" onClick={() => navigate('/passport')}>
           <img src={STAMP_PERANAKAN_URL} alt="" className={count ? '' : 'faded'} />
           <div>
-            <b>Heritage Passport</b>
-            <span>{count ? `${count} of 2 stamps collected` : 'Scan a spot to collect your first stamp'}</span>
+            <b>{t('home.passportTitle')}</b>
+            <span>{count ? t('home.stampsCount', { count, total: Object.keys(SPOTS).length }) : t('home.stampsNone')}</span>
           </div>
           <Icon name="right" className="chev" />
         </button>
@@ -108,17 +114,15 @@ export default function Home() {
           onClick={() => navigate('/season/eurasian')}
         >
           <div className="next-season-inner">
-            <span className="chip chip-blue">Next · Season 2 · {nextSeason.dates}</span>
+            <span className="chip chip-blue">{t('home.nextSeasonChip', { number: nextSeason.number, dates: nextSeason.dates })}</span>
             <h3>{nextSeason.name}</h3>
             <p>{nextSeason.tagline}</p>
-            <span className="link">Preview the next season <Icon name="right" size={16} /></span>
+            <span className="link">{t('home.previewNext')} <Icon name="right" size={16} /></span>
           </div>
         </button>
       </section>
 
-      <footer className="foot">
-        A prototype by Team High5 for PROID × URA Identity Nodes. Illustrations and events are samples for demonstration.
-      </footer>
+      <footer className="foot">{t('home.footer')}</footer>
     </div>
   );
 }
