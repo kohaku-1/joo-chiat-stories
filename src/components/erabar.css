@@ -33,7 +33,9 @@
   display: flex;
   align-items: center;
   height: 40px;
-  max-width: 260px;
+  /* Wide enough for the longest translated label ("1950கள்–60கள்" at "largest"),
+     never wider than the screen. */
+  max-width: min(330px, calc(100vw - 32px));
   padding: 0 4px;
   border-radius: 999px;
 }
@@ -49,17 +51,22 @@
   transition: background-color var(--t-fast) var(--ease-ui), transform var(--t-press) var(--ease-ui);
 }
 .erabar-btn { width: 44px; flex: none; display: grid; place-items: center; }
+/* The label is as wide as the longest era label (EraBar stacks them all in one cell),
+   so the capsule keeps its width through the loop; the ellipsis is only a last resort. */
 .erabar-label {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
   padding: 0 10px;
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.erabar-label-sizer { display: grid; grid-template-columns: minmax(0, 1fr); visibility: hidden; }
+.erabar-label-sizer, .erabar-label-text, .erabar-label-sizer > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) and (pointer: fine) {
   .erabar-btn:hover, .erabar-label:hover, .erabar-option:hover, .eranote-head:hover { background: rgba(255, 255, 255, 0.1); }
 }
@@ -157,6 +164,9 @@
 .eranote-head::before { content: ''; position: absolute; inset: -4px 0; }
 .eranote-head span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eranote.open .eranote-head { min-height: 44px; font-family: var(--display); font-weight: 400; font-size: 1.0625rem; }
+/* Open, the title wraps instead of being cut (long Malay and Tamil titles); the ellipsis stays on the closed chip. */
+.eranote.open .eranote-head { padding-block: 8px; line-height: 1.25; }
+.eranote.open .eranote-head span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; text-wrap: balance; }
 .eranote-x { opacity: 0.8; }
 .eranote-body { padding: 0 14px 12px; animation: erabar-rise 180ms var(--erabar-ease-in) both; }
 .eranote-body[hidden] { display: none; }
@@ -172,6 +182,12 @@
 .erabar-btn:focus-visible, .erabar-label:focus-visible { border-radius: 999px; }
 .erabar-option:focus-visible { border-radius: 11px; }
 .eranote-head:focus-visible { border-radius: 18px; }
+
+/* Small phones: a little less padding and a capped label size, so the longest
+   translated era still fits next to the three buttons at "largest". */
+@media (max-width: 359px) {
+  .erabar-label { padding: 0 6px; font-size: min(0.875rem, 15px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .erabar-menu, .erabar-menu.open { transform: translate(-50%, 0); }

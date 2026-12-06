@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
 import { appUrl, navigate } from '../router';
+import { t } from '../i18n';
 
 export function useQr(text, size = 480) {
   const [src, setSrc] = useState('');
@@ -19,14 +20,14 @@ export default function Share() {
   const qr = useQr(url);
   return (
     <div className="screen">
-      <TopBar title="Try it yourself" />
+      <TopBar title={t('share.title')} settings />
       <section className="section share">
-        <h1>Scan to open Joo Chiat Stories</h1>
-        <p>Open your phone camera and point it at the code.</p>
-        <div className="qr-box">{qr && <img src={qr} alt={`QR code linking to ${url}`} />}</div>
+        <h1>{t('share.heading')}</h1>
+        <p>{t('share.text')}</p>
+        <div className="qr-box">{qr && <img src={qr} alt={t('share.qrAlt', { url })} />}</div>
         <code className="url">{url.replace(/^https?:\/\//, '')}</code>
         <button type="button" className="btn btn-ghost btn-block" onClick={() => navigate('/print')}>
-          <Icon name="printer" /> Print the Heritage Lens card
+          <Icon name="printer" /> {t('share.print')}
         </button>
       </section>
     </div>

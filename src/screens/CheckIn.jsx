@@ -6,14 +6,27 @@ import { rewardProgress, useBadges, usePassport } from '../store';
 import { BADGES, EVENTS, REWARDS } from '../content';
 import { BADGE_URL } from '../art/art';
 import { useQr } from './Share';
+import { t } from '../i18n';
 import './voucher.css';
+
+// "Badge collected" or "Already collected" is decided once per arrival on this screen and
+// kept outside React: a language switch remounts the screen after the badge was awarded, and
+// must not turn "Badge collected" into "Already collected". Any navigation (a hash change)
+// ends the arrival; a language switch keeps the hash.
+let arrival = null; // { id, already }
+window.addEventListener('hashchange', () => {
+  arrival = null;
+});
 
 // Opened by scanning the host's QR code at the workshop: awards the event badge.
 export function CheckIn({ id }) {
   const badge = BADGES[id];
   const { award, badges } = useBadges();
   const { stamps } = usePassport();
-  const [already] = useState(() => Boolean(badges[id]));
+  const [already] = useState(() => {
+    if (arrival?.id !== id) arrival = { id, already: Boolean(badges[id]) };
+    return arrival.already;
+  });
   useEffect(() => {
     if (badge) award(id);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -21,8 +34,8 @@ export function CheckIn({ id }) {
   if (!badge) {
     return (
       <div className="screen">
-        <TopBar title="Check in" />
-        <section className="section"><p>This check-in code isn’t valid.</p></section>
+        <TopBar title={t('checkin.title')} settings />
+        <section className="section"><p>{t('checkin.invalid')}</p></section>
       </div>
     );
   }
@@ -32,26 +45,26 @@ export function CheckIn({ id }) {
   );
   return (
     <div className="screen">
-      <TopBar title="Check in" back="/passport" />
+      <TopBar title={t('checkin.title')} back="/passport" settings />
       <section className="section checkin">
-        <img className="checkin-badge" src={BADGE_URL} alt="Kueh Chang Maker badge" />
-        <span className="chip chip-gold">{already ? 'Already collected' : 'Badge collected'}</span>
+        <img className="checkin-badge" src={BADGE_URL} alt={t('checkin.badgeAlt', { name: badge.name })} />
+        <span className="chip chip-gold">{already ? t('checkin.already') : t('checkin.collected')}</span>
         <h1>{badge.name}</h1>
         <p>{badge.text}</p>
         {reward && (
           <div className="offer-box checkin-reward">
             <Icon name="ticket" />
             <div>
-              <b>You’ve unlocked a reward</b>
-              <p>{reward.offer} at {reward.business}. It’s a concept voucher for this prototype.</p>
+              <b>{t('checkin.rewardTitle')}</b>
+              <p>{t('checkin.rewardText', { offer: reward.offer, business: reward.business })}</p>
               <button type="button" className="link small" onClick={() => navigate('/passport')}>
-                See your reward <Icon name="right" size={14} />
+                {t('checkin.seeReward')} <Icon name="right" size={14} />
               </button>
             </div>
           </div>
         )}
         <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/passport')}>
-          <Icon name="passport" /> See it in your passport
+          <Icon name="passport" /> {t('checkin.seePassport')}
         </button>
       </section>
     </div>
@@ -65,12 +78,12 @@ export function CheckInQr({ id }) {
   const qr = useQr(url, 520);
   return (
     <div className="screen">
-      <TopBar title="Workshop check-in" back={event ? `/event/${event.id}` : '/events'} />
+      <TopBar title={t('checkin.qrTitle')} back={event ? `/event/${event.id}` : '/events'} settings />
       <section className="section share">
-        <span className="chip chip-gold">For the host</span>
-        <h1>Scan to collect your badge</h1>
-        <p>{event ? event.title : 'Workshop'}: show this at the table so attendees can check in.</p>
-        <div className="qr-box">{qr && <img src={qr} alt="Check-in QR code" />}</div>
+        <span className="chip chip-gold">{t('checkin.forHost')}</span>
+        <h1>{t('checkin.qrHeading')}</h1>
+        <p>{t('checkin.qrText', { title: event ? event.title : t('checkin.workshop') })}</p>
+        <div className="qr-box">{qr && <img src={qr} alt={t('checkin.qrAlt')} />}</div>
       </section>
     </div>
   );

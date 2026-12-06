@@ -6,10 +6,11 @@ import Icon from '../components/Icon';
 import EraBar, { EraNote } from '../components/EraBar';
 import { navigate } from '../router';
 import { usePassport, useBadges, useVouchers, rewardProgress } from '../store';
-import { REWARDS } from '../content';
+import { REWARDS, SPOTS } from '../content';
 import { ERAS, ERA_SECONDS, FACTS } from '../world/eras';
 import { TARGET } from '../world/units';
 import { STAMP_PERANAKAN_URL } from '../art/art';
+import { t, getLang } from '../i18n';
 import './lens.css';
 
 const InsideView = lazy(() => import('../lens/InsideView'));
@@ -24,11 +25,43 @@ const touch = () => window.matchMedia?.('(pointer: coarse)').matches;
 // inside a tap, and the engine finishes loading after the first tap is gone.
 const motionNeedsTap = () => touch() && typeof globalThis.DeviceOrientationEvent?.requestPermission === 'function';
 
+// Hint keys; t() runs when a hint is shown, so it uses the current language.
 const PLACED = {
-  table: 'Card on a table: the houses pop up',
-  wall: 'On the wall: the street comes out towards you',
+  table: 'lens.placed.table',
+  wall: 'lens.placed.wall',
 };
-const TAP_HINT = 'Tap a person to learn more, or a door to go in';
+const TAP_HINT = 'lens.hint.tap';
+
+// The trackers report errors in English. English readers keep the exact line; other
+// languages get the matching translated line (or a general one).
+const ERROR_KEYS = [
+  [/blocked/i, 'lens.error.blocked'],
+  [/no (rear )?camera/i, 'lens.error.noCamera'],
+  [/cannot open the camera/i, 'lens.error.browser'],
+  [/camera could not start|close other apps/i, 'lens.error.busy'],
+  [/stopped working/i, 'lens.error.stopped'],
+  [/tracking data/i, 'lens.error.data'],
+  [/could not start|cannot run|needs a phone/i, 'lens.error.unsupported'],
+];
+function errorText(message) {
+  if (getLang() === 'en') return message || t('lens.error.generic');
+  const hit = message && ERROR_KEYS.find(([re]) => re.test(message));
+  return t(hit ? hit[1] : 'lens.error.generic');
+}
+
+// Long translations and big text can wrap the header and the toast onto more lines.
+// Their sizes go to CSS variables on the Lens root (lens.css), so the hint pill, the
+// toast and the intro card always sit clear of them.
+const measure = (name, read, watch = () => []) => (el) => {
+  if (!el || typeof ResizeObserver === 'undefined') return undefined;
+  const root = el.parentElement;
+  const ro = new ResizeObserver(() => root.style.setProperty(name, `${read(el)}px`));
+  [el, ...watch(root)].forEach((node) => node && ro.observe(node));
+  return () => ro.disconnect();
+};
+const measureTop = measure('--lens-top-h', (el) => el.offsetHeight);
+// The toast hangs under the header, so it is measured again when either one resizes.
+const measureToast = measure('--lens-toast-b', (el) => el.offsetTop + el.offsetHeight, (root) => [root.querySelector('.lens-top')]);
 
 // Searching viewfinder and the intro thumbnail share the same corner frame.
 function Finder({ className = '', alt = '' }) {
@@ -71,20 +104,20 @@ export default function Lens({ walk = false }) {
   const eraIndexRef = useRef(0);
   const clock = useRef(0); // seconds into the current era
 
-  const showToast = useCallback((t, delay = 0) => {
+  const showToast = useCallback((item, delay = 0) => {
     const id = setTimeout(() => {
-      setToast({ ...t, id: ++seq.current });
-      toastTimers.current.push(setTimeout(() => setToast(null), t.action ? 6000 : 3200));
+      setToast({ ...item, id: ++seq.current });
+      toastTimers.current.push(setTimeout(() => setToast(null), item.action ? 6000 : 3200));
     }, delay);
     toastTimers.current.push(id);
   }, []);
 
-  // Short hints, one after another, each for a few seconds.
-  const showHints = useCallback((lines) => {
+  // Short hints, one after another, each for a few seconds. `keys` are ui dictionary keys.
+  const showHints = useCallback((keys) => {
     hintTimers.current.forEach(clearTimeout);
     hintTimers.current = [];
-    lines.forEach((text, k) => hintTimers.current.push(setTimeout(() => setHint({ text, id: ++seq.current }), k * 4500)));
-    hintTimers.current.push(setTimeout(() => setHint(null), lines.length * 4500));
+    keys.forEach((key, k) => hintTimers.current.push(setTimeout(() => setHint({ text: t(key), id: ++seq.current }), k * 4500)));
+    hintTimers.current.push(setTimeout(() => setHint(null), keys.length * 4500));
   }, []);
 
   // Latest values for engine callbacks without restarting the engine.
@@ -99,10 +132,10 @@ export default function Lens({ walk = false }) {
     const { passport: pp, badges: bb, vouchers: vv } = live.current;
     if (pp.has(SPOT_ID)) return;
     pp.collect(SPOT_ID);
-    showToast({ stamp: true, msg: 'Stamp collected: Peranakan Houses' });
+    showToast({ stamp: true, msg: t('lens.toast.stamp', { name: SPOTS[SPOT_ID].name }) });
     const reward = REWARDS[REWARD_ID];
     const { unlocked } = rewardProgress(reward, { ...pp.stamps, [SPOT_ID]: Date.now() }, bb);
-    if (unlocked && !vv[REWARD_ID]) showToast({ msg: `Reward unlocked: ${reward.offer}`, action: { label: 'See it', to: '/passport' } }, 3300);
+    if (unlocked && !vv[REWARD_ID]) showToast({ msg: t('lens.toast.reward', { offer: reward.offer }), action: { label: t('lens.toast.seeIt'), to: '/passport' } }, 3300);
   }, [showToast]);
 
   const onPlacement = useCallback(
@@ -184,7 +217,7 @@ export default function Lens({ walk = false }) {
           engineRef.current = engine;
           engine.start();
           setStatus({ state: 'walking' });
-          showHints([touch() ? 'Drag to look and use the pad to walk' : 'Drag to look. Walk with WASD or the arrow keys', TAP_HINT]);
+          showHints([touch() ? 'lens.hint.walkTouch' : 'lens.hint.walkKeys', TAP_HINT]);
         } else {
           engine = await m.createArEngine({
             container: stageRef.current,
@@ -289,37 +322,37 @@ export default function Lens({ walk = false }) {
   const demo = (urlEngine() || arEngine).startsWith('sim');
   const chrome = !door; // street controls hide while a door opens and inside
 
-  let finderText = 'Fit the two upper floors inside the frame';
-  if (needsTap) finderText = 'One more tap lets the Lens use the camera and motion sensors.';
-  else if (status.state === 'loading' || status.state === 'idle') finderText = 'Starting the camera…';
-  else if (status.state === 'needs-permission') finderText = 'Allow camera access when your browser asks.';
+  let finderText = t('lens.finder.fit');
+  if (needsTap) finderText = t('lens.finder.tap');
+  else if (status.state === 'loading' || status.state === 'idle') finderText = t('lens.finder.starting');
+  else if (status.state === 'needs-permission') finderText = t('lens.finder.allow');
 
   return (
     <div className={`lens lens-v2${door ? ' is-inside' : ''}`}>
       <div className="lens-stage" ref={stageRef} />
 
       {chrome && (
-        <header className="lens-top">
-          <button type="button" className="icon-btn dark" onClick={() => navigate('/')} aria-label="Close the Lens">
+        <header className="lens-top" ref={measureTop}>
+          <button type="button" className="icon-btn dark" onClick={() => navigate('/')} aria-label={t('lens.close')}>
             <Icon name="close" />
           </button>
           <div className="lens-title">
-            <b>Heritage Lens</b>
-            <span>{mode === 'walk' ? 'Walking Koon Seng Road' : demo ? 'Demo card' : 'Koon Seng Road'}</span>
+            <b>{t('lens.title')}</b>
+            <span>{mode === 'walk' ? t('lens.walking') : demo ? t('lens.demo') : t('lens.street')}</span>
           </div>
           <div className="lens-top-actions">
             {mode === 'ar' && locked && (
-              <button type="button" className="icon-btn dark" onClick={replay} aria-label="Play the street growing again">
+              <button type="button" className="icon-btn dark" onClick={replay} aria-label={t('lens.replay')}>
                 <Icon name="refresh" />
               </button>
             )}
             {mode === 'ar' && (
-              <button type="button" className="icon-btn dark" onClick={goWalk} aria-label="Walk the street on screen instead">
+              <button type="button" className="icon-btn dark" onClick={goWalk} aria-label={t('lens.toWalk')}>
                 <Icon name="street" />
               </button>
             )}
             {mode === 'walk' && (
-              <button type="button" className="icon-btn dark" onClick={() => startAr(urlEngine() || 'auto')} aria-label="Use the camera instead">
+              <button type="button" className="icon-btn dark" onClick={() => startAr(urlEngine() || 'auto')} aria-label={t('lens.toCamera')}>
                 <Icon name="camera" />
               </button>
             )}
@@ -334,11 +367,11 @@ export default function Lens({ walk = false }) {
           <p aria-live="polite">{finderText}</p>
           {needsTap ? (
             <button type="button" className="btn btn-primary lens-finder-go" onClick={startEngine}>
-              <Icon name="camera" /> Start the camera
+              <Icon name="camera" /> {t('lens.finder.start')}
             </button>
           ) : (
             <button type="button" className="btn lens-finder-walk" onClick={goWalk}>
-              <Icon name="street" /> Walk the street instead
+              <Icon name="street" /> {t('lens.walkInstead')}
             </button>
           )}
         </div>
@@ -347,21 +380,21 @@ export default function Lens({ walk = false }) {
       {failed && (
         <div className="lens-intro">
           <div className="lens-intro-card lens-error" role="alert">
-            <h2>The camera didn’t start</h2>
-            <p>{status.message || 'Something went wrong while starting the Lens.'}</p>
-            <p className="lens-error-note">You can still walk the same street on screen.</p>
+            <h2>{t('lens.error.title')}</h2>
+            <p>{errorText(status.message)}</p>
+            <p className="lens-error-note">{t('lens.error.note')}</p>
             <div className="intro-actions">
               <button type="button" className="btn btn-primary btn-block" onClick={goWalk}>
-                <Icon name="street" /> Walk the street instead
+                <Icon name="street" /> {t('lens.walkInstead')}
               </button>
               {mode === 'ar' && (
                 <button type="button" className="btn btn-ghost btn-block" onClick={() => startAr(arEngine)}>
-                  <Icon name="refresh" /> Try again
+                  <Icon name="refresh" /> {t('lens.error.retry')}
                 </button>
               )}
               {!demo && (
                 <button type="button" className="link small" onClick={() => startAr('sim')}>
-                  <Icon name="image" size={16} /> Try the demo card
+                  <Icon name="image" size={16} /> {t('lens.tryDemo')}
                 </button>
               )}
             </div>
@@ -376,12 +409,12 @@ export default function Lens({ walk = false }) {
       )}
       {chrome && lost && !hint && (
         <p className="lens-pill lens-pill-lost" role="status">
-          Point the camera back at the houses
+          {t('lens.hint.lost')}
         </p>
       )}
 
       {toast && (
-        <div className="toast" key={`toast-${toast.id}`} role="status">
+        <div className="toast" key={`toast-${toast.id}`} role="status" ref={measureToast}>
           {toast.stamp ? <img className="toast-stamp" src={STAMP_PERANAKAN_URL} alt="" /> : <Icon name="sparkle" size={18} />}
           <span>{toast.msg}</span>
           {toast.action && (
@@ -395,27 +428,27 @@ export default function Lens({ walk = false }) {
       {mode === 'intro' && (
         <div className="lens-intro">
           <div className="lens-intro-card">
-            <Finder className="lens-intro-target" alt="The upper floors of two Peranakan houses on Koon Seng Road" />
-            <h2>Step into Koon Seng Road</h2>
-            <p>Point your camera at the upper floors of these two houses on Koon Seng Road, or at the printed card. Five eras of street life grow out of them.</p>
+            <Finder className="lens-intro-target" alt={t('lens.intro.alt')} />
+            <h2>{t('lens.intro.title')}</h2>
+            <p>{t('lens.intro.text')}</p>
             <div className="intro-actions">
               <button type="button" className="btn btn-primary btn-block" onClick={() => startAr(urlEngine() || 'auto')}>
-                <Icon name="camera" /> Start camera
+                <Icon name="camera" /> {t('lens.intro.start')}
               </button>
               <button type="button" className="btn btn-ghost btn-block" onClick={goWalk}>
-                <Icon name="street" /> Walk the street instead
+                <Icon name="street" /> {t('lens.walkInstead')}
               </button>
             </div>
             <p className="intro-note">
               <Icon name="info" size={16} />
-              These are people’s homes. Use the Lens from across the street.
+              {t('lens.intro.note')}
             </p>
             <div className="lens-intro-links">
               <button type="button" className="link small" onClick={() => navigate('/print')}>
-                <Icon name="printer" size={16} /> No houses nearby? Print the card
+                <Icon name="printer" size={16} /> {t('lens.intro.print')}
               </button>
               <button type="button" className="link small" onClick={() => startAr('sim')}>
-                <Icon name="image" size={16} /> Try the demo card
+                <Icon name="image" size={16} /> {t('lens.tryDemo')}
               </button>
             </div>
           </div>
@@ -427,14 +460,14 @@ export default function Lens({ walk = false }) {
           <div>
             <b>{fact.title}</b>
             <p>{fact.text}</p>
-            {fact.source && <small>Source: {fact.source}</small>}
+            {fact.source && <small>{t('common.source', { source: fact.source })}</small>}
             {fact.link && (
               <button type="button" className="link small" onClick={() => navigate(fact.link)}>
-                Find out more <Icon name="right" size={14} />
+                {t('lens.fact.more')} <Icon name="right" size={14} />
               </button>
             )}
           </div>
-          <button type="button" className="icon-btn small" onClick={() => setFact(null)} aria-label="Close">
+          <button type="button" className="icon-btn small" onClick={() => setFact(null)} aria-label={t('common.close')}>
             <Icon name="close" size={18} />
           </button>
         </div>
@@ -448,7 +481,7 @@ export default function Lens({ walk = false }) {
       )}
 
       {door?.inside && (
-        <Suspense fallback={<p className="lens-pill lens-pill-center">Stepping inside…</p>}>
+        <Suspense fallback={<p className="lens-pill lens-pill-center">{t('inside.stepping')}</p>}>
           <InsideView onClose={leaveHouse} />
         </Suspense>
       )}
