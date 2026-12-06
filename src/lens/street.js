@@ -1439,7 +1439,7 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   rebuildColliders();
   clipTree(root);
 
-  return {
+  const api = {
     root,
     get era() {
       return era;
@@ -1512,8 +1512,12 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
       base?.material.dispose();
       doorBoxGeo?.dispose();
       root.removeFromParent();
+      if (globalThis.__street === api) globalThis.__street = null;
     },
   };
+  // Dev aid: the latest street, for close-ups from the console (stripped from production builds).
+  if (import.meta.env?.DEV) globalThis.__street = api;
+  return api;
 }
 
 // The paint layer floods over the facade from the windows outward: an extra
