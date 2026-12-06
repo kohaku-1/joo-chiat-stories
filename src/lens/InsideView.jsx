@@ -2,14 +2,14 @@
 // Heritage Lens. Full-screen overlay; the 3D house loads on demand.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
+import { t } from '../i18n';
 import './inside.css';
 
-const LABEL = 'A typical Peranakan family home of the early 1900s, based on museum collections.';
-const LABEL_SHORT = 'A typical Peranakan home of the early 1900s';
+// A tip per room (keys into the ui dictionary, read at render).
 const TIPS = {
-  entrance: "This is the pintu pagar, the half door. Tap it to go in.",
-  hall: 'Drag to look around. Tap the glowing dots or the family.',
-  airwell: 'Look up through the air well and tap the sky to make it rain.',
+  entrance: 'inside.tip.entrance',
+  hall: 'inside.tip.hall',
+  airwell: 'inside.tip.airwell',
 };
 const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -17,6 +17,7 @@ export default function InsideView({ onClose }) {
   const stageRef = useRef(null);
   const apiRef = useRef(null);
   const backRef = useRef(null);
+  const roomsRef = useRef(null);
   const [data, setData] = useState({ rooms: [], hotspots: [] });
   const [room, setRoom] = useState('entrance');
   const [sel, setSel] = useState(null);
@@ -93,6 +94,15 @@ export default function InsideView({ onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [close]);
 
+  // Long room names (Tamil, big text) can overflow the room bar: keep the current room in view.
+  useEffect(() => {
+    const nav = roomsRef.current;
+    const on = nav?.querySelector('.on');
+    if (!on || nav.scrollWidth <= nav.clientWidth) return;
+    const left = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+    nav.scrollTo({ left, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  }, [room, data.rooms.length]);
+
   const go = (id) => {
     setSel(null);
     setAtDoor(id === 'entrance');
@@ -103,42 +113,42 @@ export default function InsideView({ onClose }) {
   const here = data.hotspots.filter((h) => h.room === room);
 
   return (
-    <div className={`inside${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label="Inside a Peranakan family home">
+    <div className={`inside${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={t('inside.dialog')}>
       <div className="inside-stage" ref={stageRef} />
 
       <header className="inside-top">
         <button type="button" ref={backRef} className="inside-back" onClick={close}>
           <Icon name="left" size={20} />
-          <span>Back to the street</span>
+          <span>{t('inside.back')}</span>
         </button>
         <p className="inside-label">
-          <span className="inside-label-long">{LABEL}</span>
+          <span className="inside-label-long">{t('inside.label')}</span>
           <span className="inside-label-short" aria-hidden="true">
-            {LABEL_SHORT}
+            {t('inside.labelShort')}
           </span>
         </p>
         {/* Re-keyed per room so the tip shows again for a few seconds. Sits
             under the label, clear of the floor arrows and the family. */}
         {state === 'ready' && !sel && TIPS[room] && (room !== 'entrance' || atDoor) && (
           <p className="inside-hint" key={room}>
-            <span>{TIPS[room]}</span>
+            <span>{t(TIPS[room])}</span>
           </p>
         )}
       </header>
 
       {state === 'loading' && (
         <p className="inside-status" role="status">
-          Stepping inside...
+          {t('inside.stepping')}
         </p>
       )}
       {state === 'error' && (
         <p className="inside-status" role="alert">
-          The house could not load on this device.
+          {t('inside.error')}
         </p>
       )}
 
       {/* Keyboard and screen reader route to the same captions as the dots. */}
-      <ul className="inside-sr" aria-label="Things to see in this room">
+      <ul className="inside-sr" aria-label={t('inside.things')}>
         {here.map((h) => (
           <li key={h.id}>
             <button type="button" onClick={() => setSel(h)}>
@@ -154,16 +164,16 @@ export default function InsideView({ onClose }) {
             {sel.who && <span className="inside-who">{sel.who}</span>}
             <b>{sel.title}</b>
             <p>{sel.text}</p>
-            <small>Source: {sel.source}</small>
+            <small>{t('common.source', { source: sel.source })}</small>
           </div>
-          <button type="button" className="icon-btn small" onClick={() => setSel(null)} aria-label="Close">
+          <button type="button" className="icon-btn small" onClick={() => setSel(null)} aria-label={t('common.close')}>
             <Icon name="close" size={18} />
           </button>
         </div>
       )}
 
       {data.rooms.length > 0 && (
-        <nav className="inside-rooms" aria-label="Rooms">
+        <nav className="inside-rooms" ref={roomsRef} aria-label={t('inside.rooms')}>
           {data.rooms.map((r) => (
             <button type="button" key={r.id} className={r.id === room ? 'on' : ''} aria-current={r.id === room ? 'location' : undefined} onClick={() => go(r.id)}>
               {r.label}

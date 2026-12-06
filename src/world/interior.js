@@ -13,6 +13,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toon, toonUnique, flat, blobShadow, createRenderer, canvasTexture, disposeTree, easeInOut, clamp01, lerp } from './toon.js';
 import { createPerson, PRESETS } from './people.js';
 import { kit, steam, redLantern, birdcage, pottedPlant, charcoalStove, tingkat, kamcheng, blackwoodChair, altarTable, rattanBasket } from './props.js';
+// Imported as tr: createInterior keeps its loop clock in a local `t`.
+import { t as tr } from '../i18n/core.js';
 
 const { box, cyl, ball, ring, lathe, rod } = kit;
 const PI = Math.PI;
@@ -30,28 +32,30 @@ const STAIR = { x0: -2.8, x1: -1.9, zFoot: -14.6, n: 14, run: 0.26 };
 const STAIR_TOP = STAIR.zFoot + STAIR.n * STAIR.run; // -10.96
 
 // ---------------------------------------------------------------------------
-// Data shown in the UI.
+// Data shown in the UI. Labels, titles, texts and the family captions are getters
+// that read the current language (room.<id>, interior.<id>.title / .text and
+// family.<id>.who in src/i18n/content/*.js). Sources stay untranslated.
 
 export const ROOMS = [
-  { id: 'entrance', label: 'Entrance', at: [0, 3.0], yaw: 0 },
-  { id: 'hall', label: 'Front hall', at: [0, -1.6], yaw: 0 },
-  { id: 'airwell', label: 'Air well', at: [1.6, -8.3], yaw: 0.55 },
-  { id: 'kitchen', label: 'Kitchen', at: [0.5, -17.65], yaw: 0.2, pitch: -0.24 },
+  { id: 'entrance', get label() { return tr('room.entrance'); }, at: [0, 3.0], yaw: 0 },
+  { id: 'hall', get label() { return tr('room.hall'); }, at: [0, -1.6], yaw: 0 },
+  { id: 'airwell', get label() { return tr('room.airwell'); }, at: [1.6, -8.3], yaw: 0.55 },
+  { id: 'kitchen', get label() { return tr('room.kitchen'); }, at: [0.5, -17.65], yaw: 0.2, pitch: -0.24 },
 ];
 
 export const HOTSPOTS = [
-  { id: 'pintu-pagar', room: 'entrance', title: 'Pintu pagar', text: "A half-height fence door. With the main door open in the day, it let breezes in while keeping the street out, and fine carving showed off the family's wealth.", source: 'Asian Civilisations Museum collection (roots.gov.sg)' },
-  { id: 'blackwood', room: 'hall', title: 'Blackwood reception set', text: 'Blackwood chairs and tea tables inlaid with mother-of-pearl were favourites of early Peranakan families. They usually stood in the thia besar, the big hall where guests were received.', source: 'Peranakan Museum collection (roots.gov.sg)' },
-  { id: 'deity-altar', room: 'hall', title: 'Deity altar', text: 'Altar tables for the household gods stood prominently in the front hall. The tall table held the deity images and an oil lamp, and the low table held extra offerings at festivals.', source: 'Peranakan Museum collection (roots.gov.sg)' },
-  { id: 'ancestral-altar', room: 'airwell', title: 'Ancestral altar', text: 'Ancestral tablets sat in a spirit house on this altar, believed to let the living speak with their ancestors. It was one of three altars in the home, alongside the guardian deity and the Kitchen God.', source: 'Asian Civilisations Museum collection (roots.gov.sg)' },
-  { id: 'air-well', room: 'airwell', title: 'Air well', text: 'An opening to the sky in the middle of the house that brings in light and fresh air. Some families believed the rain falling in cooled the house and brought prosperity.', source: 'URA, Understanding the Shophouse; Baba Nyonya Heritage Museum' },
-  { id: 'majolica', room: 'airwell', title: 'Majolica tiles', text: 'Often called Peranakan tiles, most were actually made in Europe and later Japan. Japanese makers added lucky motifs, such as loquats for wealth, to suit Peranakan buyers.', source: 'NUS Baba House tour brochure' },
-  { id: 'tok-panjang', room: 'airwell', title: 'Tok panjang', text: 'Tok panjang means long table. Families feasted here at weddings and birthdays on dishes like ayam buah keluak, babi pongteh and chap chye, and served sireh after the meal.', source: 'Peranakan Museum; Roots, Peranakan Cuisine in Singapore' },
-  { id: 'kamcheng', room: 'airwell', title: 'Kamcheng', text: 'A lidded jar of Nyonyaware in pinks and greens, decorated with peonies and phoenixes. Large ones held food for festive occasions such as weddings and birthdays.', source: 'Peranakan Museum collection (roots.gov.sg)' },
-  { id: 'batu-lesong', room: 'kitchen', title: 'Batu lesong', text: 'This granite mortar and pestle pounded candlenuts and lemongrass into rempah. It was said a matchmaker could judge a girl\'s cooking just by listening to her pounding.', source: 'Peranakan Museum collection (roots.gov.sg)' },
-  { id: 'charcoal-stove', room: 'kitchen', title: 'Charcoal stove', text: 'A short red charcoal stove. Children squatted beside it fanning the flames with a palm-frond fan, and some grandmothers would only brew soup over charcoal.', source: 'The Peranakan Association, "The Dapur"' },
-  { id: 'beadwork', room: 'airwell', title: 'Beadwork', text: "Nyonya girls learned beadwork and embroidery from a young age, since these skills affected their marriage prospects. A bride beaded her groom's slippers and belt herself.", source: 'National Museum of Singapore collection; Roots, Nyonya Beadwork' },
-  { id: 'tingkat', room: 'kitchen', title: 'Tingkat', text: 'A stacked enamel tiffin carrier for carrying home-cooked food. One in the Peranakan Museum is painted with Malay good wishes.', source: 'Peranakan Museum collection (roots.gov.sg)' },
+  { id: 'pintu-pagar', room: 'entrance', get title() { return tr('interior.pintu-pagar.title'); }, get text() { return tr('interior.pintu-pagar.text'); }, source: 'Asian Civilisations Museum collection (roots.gov.sg)' },
+  { id: 'blackwood', room: 'hall', get title() { return tr('interior.blackwood.title'); }, get text() { return tr('interior.blackwood.text'); }, source: 'Peranakan Museum collection (roots.gov.sg)' },
+  { id: 'deity-altar', room: 'hall', get title() { return tr('interior.deity-altar.title'); }, get text() { return tr('interior.deity-altar.text'); }, source: 'Peranakan Museum collection (roots.gov.sg)' },
+  { id: 'ancestral-altar', room: 'airwell', get title() { return tr('interior.ancestral-altar.title'); }, get text() { return tr('interior.ancestral-altar.text'); }, source: 'Asian Civilisations Museum collection (roots.gov.sg)' },
+  { id: 'air-well', room: 'airwell', get title() { return tr('interior.air-well.title'); }, get text() { return tr('interior.air-well.text'); }, source: 'URA, Understanding the Shophouse; Baba Nyonya Heritage Museum' },
+  { id: 'majolica', room: 'airwell', get title() { return tr('interior.majolica.title'); }, get text() { return tr('interior.majolica.text'); }, source: 'NUS Baba House tour brochure' },
+  { id: 'tok-panjang', room: 'airwell', get title() { return tr('interior.tok-panjang.title'); }, get text() { return tr('interior.tok-panjang.text'); }, source: 'Peranakan Museum; Roots, Peranakan Cuisine in Singapore' },
+  { id: 'kamcheng', room: 'airwell', get title() { return tr('interior.kamcheng.title'); }, get text() { return tr('interior.kamcheng.text'); }, source: 'Peranakan Museum collection (roots.gov.sg)' },
+  { id: 'batu-lesong', room: 'kitchen', get title() { return tr('interior.batu-lesong.title'); }, get text() { return tr('interior.batu-lesong.text'); }, source: 'Peranakan Museum collection (roots.gov.sg)' },
+  { id: 'charcoal-stove', room: 'kitchen', get title() { return tr('interior.charcoal-stove.title'); }, get text() { return tr('interior.charcoal-stove.text'); }, source: 'The Peranakan Association, "The Dapur"' },
+  { id: 'beadwork', room: 'airwell', get title() { return tr('interior.beadwork.title'); }, get text() { return tr('interior.beadwork.text'); }, source: 'National Museum of Singapore collection; Roots, Nyonya Beadwork' },
+  { id: 'tingkat', room: 'kitchen', get title() { return tr('interior.tingkat.title'); }, get text() { return tr('interior.tingkat.text'); }, source: 'Peranakan Museum collection (roots.gov.sg)' },
 ];
 const HOT = Object.fromEntries(HOTSPOTS.map((h) => [h.id, h]));
 
@@ -970,11 +974,11 @@ export async function createInterior({ canvas, container, onSelect = () => {}, o
 
   // --- The family.
   const FAMILY = [
-    { id: 'baba', hotspot: 'blackwood', who: 'The Baba reads his newspaper in the front hall.', spec: { ...PRESETS.baba1930s, headwear: undefined }, action: 'read', opts: { seat: 0.48 } },
-    { id: 'girl', hotspot: 'beadwork', who: 'A girl threads beads by the light of the air well.', spec: { name: 'Nyonya girl', height: 1.3, build: 'f', skin: '#F1C7A5', hair: 'pigtails', outfit: 'kebaya', colours: { top: '#FBE9EF', bottom: '#2F6E5B', accent: '#E58FA8', pattern: '#F2C14E' } }, action: 'sit' },
-    { id: 'nyonya', hotspot: 'tok-panjang', who: 'A young Nyonya sets out the dishes.', spec: { ...PRESETS.nyonya1930s, props: [] }, action: 'stir' },
-    { id: 'boy', hotspot: 'charcoal-stove', who: 'A boy fans the charcoal stove.', spec: { ...PRESETS.kid1960s, name: 'Boy', colours: { top: '#F4F1EA', bottom: '#3E5C8C', accent: '#F4F1EA' } }, action: 'fan' },
-    { id: 'grandma', hotspot: 'batu-lesong', who: 'Grandmother pounds rempah at the batu lesong.', spec: PRESETS.nyonyaElder1930s, action: 'pound' },
+    { id: 'baba', hotspot: 'blackwood', get who() { return tr('family.baba.who'); }, spec: { ...PRESETS.baba1930s, headwear: undefined }, action: 'read', opts: { seat: 0.48 } },
+    { id: 'girl', hotspot: 'beadwork', get who() { return tr('family.girl.who'); }, spec: { name: 'Nyonya girl', height: 1.3, build: 'f', skin: '#F1C7A5', hair: 'pigtails', outfit: 'kebaya', colours: { top: '#FBE9EF', bottom: '#2F6E5B', accent: '#E58FA8', pattern: '#F2C14E' } }, action: 'sit' },
+    { id: 'nyonya', hotspot: 'tok-panjang', get who() { return tr('family.nyonya.who'); }, spec: { ...PRESETS.nyonya1930s, props: [] }, action: 'stir' },
+    { id: 'boy', hotspot: 'charcoal-stove', get who() { return tr('family.boy.who'); }, spec: { ...PRESETS.kid1960s, name: 'Boy', colours: { top: '#F4F1EA', bottom: '#3E5C8C', accent: '#F4F1EA' } }, action: 'fan' },
+    { id: 'grandma', hotspot: 'batu-lesong', get who() { return tr('family.grandma.who'); }, spec: PRESETS.nyonyaElder1930s, action: 'pound' },
   ];
   const people = {};
   FAMILY.forEach((f, i) => {

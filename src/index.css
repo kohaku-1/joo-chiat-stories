@@ -25,9 +25,12 @@
   --shadow-1: 0 1px 2px rgba(35, 25, 29, 0.05);
   --shadow-2: 0 10px 24px rgba(35, 25, 29, 0.1);
 
-  /* type */
-  --display: 'Young Serif', Georgia, 'Times New Roman', serif;
-  --body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* type. Young Serif and Plus Jakarta Sans have no Chinese or Tamil glyphs, so system
+     fonts that do are next in line (no extra web fonts are loaded). */
+  --cjk: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Microsoft YaHei', 'Heiti SC';
+  --tamil: 'Noto Sans Tamil', 'Tamil Sangam MN', 'Tamil MN', 'Nirmala UI', 'Latha', 'Vijaya';
+  --display: 'Young Serif', Georgia, 'Times New Roman', var(--cjk), var(--tamil), serif;
+  --body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', var(--cjk), var(--tamil), sans-serif;
 
   /* motion: UI steps / entrances / travel. No overshoot. */
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -45,6 +48,13 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Text size (Aa menu). All type is in rem, so scaling the root scales the app. */
+html[data-text-size='larger'] { font-size: 115%; }
+html[data-text-size='largest'] { font-size: 130%; }
+/* Tamil glyphs run wide and tall at the same nominal size, so its scale sits a step lower. */
+html:lang(ta) { font-size: 94%; }
+html:lang(ta)[data-text-size='larger'] { font-size: 108%; }
+html:lang(ta)[data-text-size='largest'] { font-size: 122%; }
 body {
   margin: 0;
   font-family: var(--body);
@@ -56,6 +66,7 @@ body {
   background-size: 24px 24px;
   -webkit-font-smoothing: antialiased;
   line-height: 1.55;
+  overflow-wrap: break-word;
 }
 button { font: inherit; color: inherit; }
 img { display: block; max-width: 100%; }
@@ -77,11 +88,11 @@ p { margin: 0; text-wrap: pretty; }
 @keyframes pop { from { opacity: 0.4; transform: scale(0.6); } }
 
 /* Press feedback on everything tappable; hover lift only with a real pointer. */
-.btn, .icon-btn, .spot-card, .event-card, .passport-mini, .spot-link, .next-mini, .next-season, .stamp, .nav-item {
+.btn, .icon-btn, .set-btn, .spot-card, .event-card, .passport-mini, .spot-link, .next-mini, .next-season, .stamp, .nav-item {
   transition: transform var(--t-fast) var(--ease-ui), box-shadow var(--t-fast) var(--ease-ui),
     background-color var(--t-fast) var(--ease-ui), color var(--t-fast) var(--ease-ui), border-color var(--t-fast) var(--ease-ui);
 }
-.btn:active, .icon-btn:active, .spot-card:active, .event-card:not(.locked):active, .passport-mini:active,
+.btn:active, .icon-btn:active, .set-btn:active, .spot-card:active, .event-card:not(.locked):active, .passport-mini:active,
 .spot-link:active, .next-mini:active, .next-season:active, .stamp:active {
   transform: translateY(1px) scale(0.985);
   transition-duration: var(--t-press);
@@ -128,7 +139,7 @@ main { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 32px); }
   justify-content: space-between;
   gap: 12px;
   min-height: 60px;
-  padding: 10px 16px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   position: sticky;
   top: 0;
   z-index: 20;
@@ -138,8 +149,96 @@ main { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 32px); }
 }
 html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .topbar-title { font-weight: 700; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 1.2rem; }
-.brand img { width: 34px; height: 34px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-family: var(--display); font-size: min(1.2rem, 21px); }
+.brand img { width: 34px; height: 34px; flex: none; }
+/* The brand gives way first: it wraps onto two lines ("Joo Chiat / Stories") before any button moves. */
+.brand span {
+  min-width: 0; line-height: 1.12; text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.topbar.has-settings { justify-content: flex-start; }
+.topbar.has-settings .topbar-title {
+  flex: 1; min-width: 0; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* Header chrome grows only a little with text size (like the brand and the boxes), so a
+   title keeps its words whole next to the buttons. */
+.topbar-title { font-size: min(1rem, 18px); }
+:lang(ta) .topbar-title { font-size: min(1rem, 16px); }
+
+/* ---------- Header settings: language (EN) and text size (Aa) ---------- */
+.settings { display: flex; align-items: center; gap: 8px; }
+.set-btn {
+  min-width: 44px; height: 44px; padding: 0 9px;
+  display: inline-grid; place-items: center;
+  border-radius: var(--r-sm); border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink);
+  font-weight: 800; font-size: min(0.875rem, 16px); line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+  cursor: pointer; flex: none;
+}
+/* Language: a globe over the current language's short name, so the switch reads as
+   "language" even to someone who can't read the script it's showing. Stacked keeps the
+   button about as narrow as the Aa box, so the brand and titles keep their room. */
+.set-lang {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 0 6px; font-size: min(0.6875rem, 12px); letter-spacing: 0.03em;
+}
+.set-lang .icon { color: var(--jade); }
+.set-lang[aria-expanded='true'] .icon { color: inherit; }
+/* "தமிழ்" is the widest label: it starts at 11px and grows with Text size to the same 12px cap. */
+.set-lang [lang|='ta'] { font-size: clamp(11px, 0.6875rem, 12px); font-weight: 700; letter-spacing: 0; }
+.set-btn[aria-expanded='true'] { border-color: var(--jade); background: var(--jade-soft); color: var(--jade-2); }
+.set-size { font-family: var(--display); font-weight: 400; font-size: min(1.2rem, 21px); letter-spacing: 0; }
+.set-size small { font-size: 0.78em; }
+.set-pop {
+  position: fixed; z-index: 60;
+  right: max(var(--pop-right, 16px), calc(env(safe-area-inset-right, 0px) + 8px));
+  max-width: calc(100vw - max(var(--pop-right, 16px), calc(env(safe-area-inset-right, 0px) + 8px)) - max(8px, env(safe-area-inset-left, 0px)));
+  border-radius: var(--r-md);
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 18px 40px rgba(35, 25, 29, 0.18), 0 2px 6px rgba(35, 25, 29, 0.08);
+  transform-origin: calc(100% - var(--caret, 22px)) 0;
+  animation: set-pop-in 180ms var(--ease-enter) both;
+}
+.set-pop-lang { width: 18rem; }
+.set-pop-size { width: max-content; min-width: 13.5rem; }
+.set-pop::before {
+  content: ''; position: absolute; top: -7px; right: calc(var(--caret, 22px) - 6px);
+  width: 12px; height: 12px; background: var(--paper);
+  border-left: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: 3px 0 0 0;
+  transform: rotate(45deg);
+}
+@keyframes set-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+/* Scrolls on short landscape screens; kept off .set-pop so the caret is not clipped.
+   It ends 12px above the screen bottom (--pop-top is set from the button's position). */
+.set-pop-body { position: relative; padding: 6px; max-height: calc(100dvh - var(--pop-top, 84px) - 12px - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; }
+/* The popover lives inside the sticky header, whose z-index makes a stacking context; while a
+   menu is open the header rises above the bottom nav and the sticky CTA, so neither covers it. */
+.topbar:has(.set-pop) { z-index: 40; }
+.set-pop-title { padding: 8px 10px 6px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.set-item {
+  width: 100%; min-height: 48px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--ink); text-align: left; font-weight: 600; line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease-ui);
+}
+.set-item + .set-item { margin-top: 2px; }
+.set-item:focus-visible { outline-offset: -2px; }
+.set-item[aria-checked='true'] { background: var(--jade-soft); color: var(--jade-2); font-weight: 700; }
+@media (hover: hover) and (pointer: fine) { .set-item:hover:not([aria-checked='true']) { background: var(--cream); } }
+.set-label { flex: 1; min-width: 0; }
+.set-check { color: var(--jade); }
+.set-glyph { width: 28px; flex: none; display: grid; place-items: center; font-family: var(--display); line-height: 1; color: var(--pink-2); }
+.set-note {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin: 6px 4px 2px; padding: 10px 6px 4px;
+  border-top: 1px dashed var(--line);
+  font-size: 0.8125rem; line-height: 1.45; color: var(--muted);
+}
+.set-note .icon { margin-top: 2px; color: var(--pink-2); }
 
 .icon-btn {
   width: 44px; height: 44px;
@@ -155,13 +254,22 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .icon-btn.dark.on { background: var(--pink); border-color: var(--pink); }
 .icon-btn-spacer { width: 44px; flex: none; }
 
+/* The icon and the label share one line of text, so a label that wraps (Tamil, big text)
+   stays centred with the icon leading its first line, instead of the icon being stranded
+   at the left edge. align-content centres the lines in the min-height. */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  display: inline-block; vertical-align: middle;
+  align-content: center; text-align: center; text-wrap: balance;
   min-height: 48px; padding: 10px 20px;
   border-radius: 14px; border: 1px solid transparent;
-  font-weight: 700; font-size: 1rem;
+  font-weight: 700; font-size: 1rem; line-height: 1.35;
   cursor: pointer; text-decoration: none;
 }
+.btn > :is(.icon, .pop) { vertical-align: middle; margin-inline-end: 0.3em; }
+.btn > .icon { display: inline-block; }
+/* Tamil labels run about twice as long as English: a step smaller and less side padding. */
+:lang(ta) .btn { padding-inline: 14px; font-size: 0.9375rem; }
+:lang(ta) .btn-lg { font-size: 1rem; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .btn-block { width: 100%; }
 .btn-lg { min-height: 56px; font-size: 1.0625rem; }
@@ -199,9 +307,11 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .section { padding: 0 16px; margin-top: 32px; }
 .section.first { margin-top: 16px; }
 .section > h2 + * { margin-top: 12px; }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.section-head h2 { min-width: 0; }
+.section-head .link { margin-left: auto; text-align: right; }
 .section-sub { color: var(--muted); font-size: 0.875rem; }
-.stack { display: grid; gap: 12px; margin-top: 12px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 .notice {
   display: inline-flex; align-items: center; gap: 6px;
   margin-top: 12px; padding: 6px 10px; border-radius: 10px;
@@ -225,9 +335,14 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
   position: absolute; inset: 0 0 auto 0; height: 8px;
   background: repeating-linear-gradient(90deg, var(--gold) 0 10px, var(--pink) 10px 20px, #fff3e3 20px 30px, var(--pink) 30px 40px);
 }
-.hero-top { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-top: 6px; }
+.hero-top .chip, .hero-dates { white-space: nowrap; }
 .hero-dates { font-size: 0.8125rem; opacity: 0.85; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hero h1 { margin-top: 14px; font-size: clamp(2.1rem, 1.6rem + 2.4vw, 2.6rem); }
+/* "பெரனாக்கான்" is one long word: cap the size so it fits the card on one line (12cqi of
+   the hero's inner width) rather than breaking mid-word at big text sizes. */
+.hero { container-type: inline-size; }
+:lang(ta) .hero h1 { font-size: min(clamp(2.1rem, 1.6rem + 2.4vw, 2.6rem), 10vw); font-size: min(clamp(2.1rem, 1.6rem + 2.4vw, 2.6rem), 12cqi); }
 .hero p { margin-top: 6px; opacity: 0.9; }
 .hero-art { margin: 18px -18px 18px; background: #fff9f0; overflow: hidden; }
 .hero-art img { width: 100%; height: auto; }
@@ -247,7 +362,7 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .home.intro .step:nth-child(2) { animation-delay: 440ms; }
 .home.intro .step:nth-child(3) { animation-delay: 500ms; }
 
-.steps { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px; margin-top: 28px; }
+.steps { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px; margin-top: 28px; }
 .steps::before {
   content: ''; position: absolute; top: 21px; left: calc(16px + (100% - 32px) / 6); right: calc(16px + (100% - 32px) / 6);
   border-top: 2px dotted rgba(184, 55, 122, 0.35);
@@ -262,6 +377,27 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 }
 .step b { font-size: 0.9375rem; }
 .step span { font-size: 0.875rem; color: var(--muted); line-height: 1.4; }
+/* Big text (Tamil from "larger", or Tamil on a narrow phone): the steps become a list. */
+:is(html[data-text-size='largest'], html:lang(ta)[data-text-size='larger']) .steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+:is(html[data-text-size='largest'], html:lang(ta)[data-text-size='larger']) .steps::before {
+  top: 22px; bottom: 22px; left: 37px; right: auto; border-top: 0; border-left: 2px dotted rgba(184, 55, 122, 0.35);
+}
+:is(html[data-text-size='largest'], html:lang(ta)[data-text-size='larger']) .step { grid-template-columns: 44px minmax(0, 1fr); justify-items: start; text-align: left; gap: 0 14px; }
+:is(html[data-text-size='largest'], html:lang(ta)[data-text-size='larger']) .step-icon { grid-row: span 2; margin-bottom: 0; }
+:is(html[data-text-size='largest'], html:lang(ta)[data-text-size='larger']) .step > :not(.step-icon) { grid-column: 2; }
+@media (max-width: 359px) {
+  html:lang(ta) .steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  html:lang(ta) .steps::before { top: 22px; bottom: 22px; left: 37px; right: auto; border-top: 0; border-left: 2px dotted rgba(184, 55, 122, 0.35); }
+  html:lang(ta) .step { grid-template-columns: 44px minmax(0, 1fr); justify-items: start; text-align: left; gap: 0 14px; }
+  html:lang(ta) .step-icon { grid-row: span 2; margin-bottom: 0; }
+  html:lang(ta) .step > :not(.step-icon) { grid-column: 2; }
+  /* Small phones: tighter header so the brand keeps its words. */
+  .topbar { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); gap: 10px; }
+  .topbar-actions, .settings { gap: 6px; }
+  .set-btn { padding: 0 7px; }
+  .brand { gap: 8px; font-size: min(1.05rem, 18px); }
+  .brand img { width: 30px; height: 30px; }
+}
 
 .spot-card, .event-card, .passport-mini, .spot-link, .next-mini, .locked-spot {
   width: 100%;
@@ -278,7 +414,9 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .spot-thumb { width: 64px; height: 76px; border-radius: var(--r-sm); overflow: hidden; flex: none; background: #fff9f0; }
 .spot-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 .spot-body { display: grid; gap: 4px; min-width: 0; justify-items: start; }
-.spot-body p, .event-body p { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.875rem; }
+.spot-body p, .event-body p { display: flex; align-items: flex-start; gap: 5px; color: var(--muted); font-size: 0.875rem; }
+/* The icon stays level with the first line when the text wraps. */
+.spot-body p .icon, .event-body p .icon { margin-top: 0.3em; margin-top: calc((1lh - 14px) / 2); }
 .spot-card.is-next .spot-body h3 { color: var(--ink-2); }
 
 .date-block {
@@ -357,7 +495,8 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .thennow-label.l { left: 10px; }
 .thennow-label.r { right: 10px; }
 .spot-intro { display: grid; gap: 10px; justify-items: start; margin-top: 24px; }
-.spot-intro .meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.875rem; }
+.spot-intro .meta { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 0.875rem; }
+.spot-intro .meta > .icon { margin-top: 0.2em; margin-top: calc((1lh - 16px) / 2); }
 .spot-intro > p:not(.meta) { color: var(--ink-2); }
 .spot-intro .btn { margin-top: 4px; }
 
@@ -414,7 +553,7 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .spot-link img { width: 52px; height: 64px; border-radius: 10px; object-fit: cover; object-position: center 30%; background: #fff9f0; }
 .spot-link div { display: grid; gap: 2px; }
 .spot-link span { color: var(--muted); font-size: 0.875rem; }
-.sample-badge { font-size: 0.75rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--gold-soft); color: var(--gold-ink); }
+.sample-badge { font-size: min(0.75rem, 13px); font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--gold-soft); color: var(--gold-ink); white-space: nowrap; }
 .screen.has-cta { padding-bottom: 88px; }
 .sticky-cta {
   position: fixed; left: 50%; transform: translateX(-50%);
@@ -453,6 +592,18 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
   display: flex; flex-direction: column; justify-content: center;
 }
 .pass-strip strong { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 1.4rem + 2vw, 2.2rem); line-height: 1.05; text-shadow: 0 2px 14px rgba(10, 69, 64, 0.7); }
+/* The houses fill the right of the strip. Keep the words on the left part, size the title to
+   the card (not the text size) so one long word still fits, and when the words run long
+   (Tamil, largest text) deepen the jade fade behind them so they stay readable. */
+.pass-card { container-type: inline-size; }
+.pass-strip { position: relative; isolation: isolate; background-position: right center; }
+.pass-strip > * { max-width: 72%; }
+.pass-strip strong { font-size: min(clamp(1.8rem, 1.4rem + 2vw, 2.2rem), 11cqi); }
+:lang(ta) .pass-strip strong { font-size: min(clamp(1.8rem, 1.4rem + 2vw, 2.2rem), calc(9cqi - 3px)); }
+:is(html:lang(ta), html[data-text-size='largest']) .pass-strip::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 59, 54, 0.94), rgba(11, 59, 54, 0.82) 50%, rgba(11, 59, 54, 0) 88%);
+}
 
 /* Gold edition collectible */
 .pass-card.gold {
@@ -495,6 +646,11 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 @keyframes badge-in { from { opacity: 0; transform: translateY(-14px) scale(1.3) rotate(-8deg); } to { opacity: 1; transform: none; } }
 .badge-callout { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: var(--r-md); background: var(--gold-soft); }
 .badge-callout img { width: 64px; height: 77px; flex: none; }
+/* When the text can't keep ~10rem beside the badge (big text on a narrow phone), it moves
+   under the badge instead of pushing past the screen edge. */
+.badge-callout { flex-wrap: wrap; }
+.badge-callout > div { flex: 1 1 10rem; min-width: 0; }
+:lang(ta) .badge-callout > div { flex-basis: 12rem; }
 .badge-callout p { color: var(--ink-2); font-size: 0.9rem; margin-top: 2px; }
 .badge-callout .link { min-height: 32px; margin-top: 2px; }
 .checkin { display: grid; gap: 12px; justify-items: center; text-align: center; margin-top: 28px; }
@@ -539,15 +695,17 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
   width: min(100%, 480px);
   height: calc(var(--nav-h) + var(--safe-b));
-  padding: 6px 8px var(--safe-b);
+  padding: 6px max(4px, env(safe-area-inset-right, 0px)) var(--safe-b) max(4px, env(safe-area-inset-left, 0px));
+  /* Equal fifths, except a column whose one-word label is wider than a fifth (Tamil on a
+     narrow phone) takes what it needs from the shorter ones instead of breaking the word. */
   display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
   background: var(--paper);
   border-top: 1px solid var(--line);
   z-index: 30;
 }
 .nav-indicator {
-  position: absolute; top: -1px; left: 8px;
-  width: calc((100% - 16px) / 5); height: 3px;
+  position: absolute; top: -1px; left: max(4px, env(safe-area-inset-left, 0px));
+  width: calc((100% - max(4px, env(safe-area-inset-left, 0px)) - max(4px, env(safe-area-inset-right, 0px))) / 5); height: 3px;
   display: flex; justify-content: center; pointer-events: none;
   transition: transform var(--t-med) var(--ease-travel), opacity var(--t-fast) var(--ease-ui);
 }
@@ -555,7 +713,17 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 .nav-item { display: grid; justify-items: center; gap: 2px; min-height: 52px; align-content: center; background: none; border: 0; cursor: pointer; color: var(--muted); padding: 4px 0; }
 .nav-item:active .nav-icon { transform: scale(0.92); }
 .nav-icon { transition: transform var(--t-press) var(--ease-ui); }
-.nav-label { font-size: 0.75rem; font-weight: 700; }
+/* Labels grow a little with text size but stay inside their fifth of the bar. Tamil words
+   can't break, so their size also follows the screen width: the five labels need about
+   26px of bar per px of type (plus padding), hence 3.7vw - 1.4px. That gives 11px at Normal
+   and, at Largest, about 10.4px on a 320px phone, 12.5px at 375, 13px at 390 and 14px from
+   about 420px (desktop too). */
+.nav-label { max-width: 100%; font-size: min(0.75rem, 14px); font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+:lang(ta) .nav-label { font-size: min(max(11px, 0.72rem), 3.7vw - 1.4px, 14px); overflow-wrap: normal; }
+:lang(ta) .nav-item { padding-inline: 3px; } /* keeps a gap between two long labels */
+@media (max-width: 359px) {
+  html:lang(ta) .nav-lens .nav-icon { width: 52px; height: 52px; }
+}
 .nav-item.active { color: var(--jade); }
 .nav-lens .nav-icon {
   width: 58px; height: 58px; margin-top: -28px; border-radius: 18px;
@@ -684,11 +852,15 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
 
 .lens-intro {
   position: absolute; inset: 0; z-index: 8;
-  display: grid; place-items: end center;
+  /* The card sits at the bottom; when big text makes it taller than the screen, it scrolls
+     instead of being cut off at the top. Top padding clears the title and the art overhang. */
+  display: flex; flex-direction: column; align-items: center;
+  overflow-y: auto; overscroll-behavior: contain;
   background: radial-gradient(circle at 50% 30%, #1f5d57, #0b2a27 70%);
-  padding: 80px 0 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 136px) 0 0;
 }
 .lens-intro-card {
+  margin-top: auto; flex: none;
   width: min(100%, 480px);
   background: var(--paper); color: var(--ink);
   border-radius: 26px 26px 0 0;
@@ -840,10 +1012,53 @@ html[data-scrolled] .topbar { border-bottom-color: var(--line); }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+/* ---------- Languages ---------- */
+/* Chinese and Tamil: no faux italics, no tracking (tight or wide), roomier lines. */
+:lang(zh), :lang(ta) { font-synthesis: weight; }
+:lang(zh) *, :lang(ta) * { letter-spacing: normal !important; }
+:is(:lang(zh), :lang(ta)) :is(em, i, cite) { font-style: normal; }
+:lang(zh) :is(h1, h2, h3) { line-height: 1.3; }
+html:lang(ta) body { line-height: 1.7; }
+:lang(ta) :is(h1, h2, h3) { line-height: 1.4; }
+
+/* Tamil words run long ("பாதுகாக்கப்படுகிறது" is one word), so big headings are capped
+   to the screen width at the larger text sizes and on narrow phones; a word then wraps
+   whole instead of breaking in the middle. :where() keeps these at the base heading
+   weight, so screens that size their own headings keep their rules. */
+:where(html:lang(ta)) h1 { font-size: min(clamp(1.95rem, 1.55rem + 1.8vw, 2.35rem), 8.5vw); }
+:where(html:lang(ta)) h2 { font-size: min(1.375rem, 7.5vw); }
+.event-hero { container-type: inline-size; }
+:lang(ta) .event-hero h1 { font-size: min(1.85rem, 9.5vw); font-size: min(1.85rem, 12cqi); }
+
+@media (max-width: 359px) {
+  /* The header title gets its own row under the buttons. */
+  html:lang(ta) .topbar.has-settings { flex-wrap: wrap; row-gap: 2px; }
+  html:lang(ta) .topbar.has-settings .topbar-title { order: 1; flex-basis: 100%; padding: 0 2px 2px; -webkit-line-clamp: 3; }
+  html:lang(ta) .topbar.has-settings .topbar-actions { margin-left: auto; }
+}
+
+/* Event cards, Tamil at the bigger sizes on a narrow phone: the date becomes a pill on top
+   so the title and offer get the card's full width. */
+@media (max-width: 399px) {
+  html:lang(ta):not([data-text-size='normal']) .event-card { flex-wrap: wrap; row-gap: 8px; padding: 10px 12px; }
+  html:lang(ta):not([data-text-size='normal']) .event-card .date-block {
+    width: auto; min-height: 0; padding: 3px 10px; border-radius: 999px;
+    display: flex; align-items: baseline; gap: 6px; font-size: 0.8125rem;
+  }
+  html:lang(ta):not([data-text-size='normal']) .event-card .date-block b { font-family: var(--body); font-weight: 800; font-size: 1em; color: inherit; }
+  html:lang(ta):not([data-text-size='normal']) .event-card .chev { order: 1; }
+  html:lang(ta):not([data-text-size='normal']) .event-card .event-body { order: 2; flex: 1 0 100%; }
+}
+
 /* Reduced motion: keep state changes, drop movement. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
-.hero-walk { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px auto 0; color: #fff; opacity: 0.9; }
+/* Same idea as .btn: if the link wraps, the icon leads the first line and both lines centre. */
+.hero-walk {
+  display: block; width: fit-content; max-width: 100%; margin: 8px auto 0; padding-block: 8px;
+  align-content: center; text-align: center; text-wrap: balance; line-height: 1.35; color: #fff; opacity: 0.9;
+}
+.hero-walk .icon { display: inline-block; vertical-align: middle; margin-inline-end: 0.35em; }
 .lens-loading { display: grid; place-items: center; font-weight: 600; }

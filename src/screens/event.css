@@ -1,0 +1,3 @@
+/* Event page: the event kind and the "Sample" label share the hero's first row
+   (the label moved here from the header, which now holds the language and text-size buttons). */
+.event-hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

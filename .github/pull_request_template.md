@@ -1,13 +1,13 @@
-## What changed
+## Summary
 
-<!-- One or two lines. Link screenshots for anything visible. -->
+<!-- What changed and why. Add screenshots for visible changes. -->
 
-## How I checked it
+## Testing
 
-- [ ] `npm run lint`, `npm run check` and `npm run build` pass (CI runs them too)
-- [ ] Opened the Vercel preview link on a phone
-- [ ] Tried it in all four languages and at the largest text size (if it shows text)
+- [ ] `npm run lint`, `npm run check` and `npm run build` pass
+- [ ] Checked the Vercel preview deployment on a phone
+- [ ] Checked all four languages and the largest text size (for changes that show text)
 
-## Heads-up for the other person
+## Notes
 
-<!-- Files or areas you touched that they might be working in too. -->
+<!-- Optional: areas affected, follow-ups, known limitations. -->

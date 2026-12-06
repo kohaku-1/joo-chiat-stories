@@ -1,0 +1,9 @@
+/* "Take the tour again" on Home, under the Scan / Look back / Join in row (src/onboarding). */
+.tour-replay {
+  display: flex; gap: 6px;
+  max-width: calc(100% - 32px);
+  margin: 10px auto 0; padding: 0 10px;
+  text-align: center;
+}
+.tour-replay .icon { color: var(--pink-2); }
+@media (hover: hover) and (pointer: fine) { .tour-replay:hover .icon:last-child { transform: none; } }

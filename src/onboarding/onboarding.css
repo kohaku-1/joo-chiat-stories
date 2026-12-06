@@ -1,0 +1,546 @@
+/* First-visit tutorial (src/onboarding). Everything lives under .ob except the confetti
+   canvas (appended to <body>) and the Home replay link (host.css).
+   Motion follows the house tokens: ease-ui, enter, travel; no overshoot. Literal curves are
+   repeated inside @keyframes because custom properties are not read there everywhere:
+   enter = cubic-bezier(.22,1,.36,1), travel = cubic-bezier(.65,0,.35,1). */
+
+/* ---------- Overlay ---------- */
+.ob {
+  position: fixed; inset: 0; z-index: 90;
+  /* The padding carries the safe-area insets; Tutorial.jsx reads them from here. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  display: grid; place-items: center;
+  color: var(--ink);
+  transition: opacity 220ms var(--ease-ui);
+}
+.ob.is-closing { opacity: 0; pointer-events: none; }
+/* Swallows taps and scroll gestures meant for the page underneath. */
+.ob-block { position: absolute; inset: 0; touch-action: none; }
+
+/* The dim with its spotlight hole: one SVG path drawn by Tutorial.jsx (a huge box-shadow
+   renders unreliably). The ring traces the hole and breathes gently. */
+.ob-shade {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; overflow: visible;
+  animation: ob-fade-in 320ms var(--ease-ui) both;
+}
+.ob-shade-dim { fill: rgba(20, 14, 16, 0.66); }
+.ob-ring-g { opacity: 0; transition: opacity 240ms var(--ease-ui); }
+.ob-shade.has-target .ob-ring-g { opacity: 1; transition-delay: 300ms; }
+.ob-ring-glow { fill: none; stroke: rgba(225, 178, 76, 0.32); stroke-width: 8; }
+.ob-ring { fill: none; stroke: rgba(255, 243, 227, 0.95); stroke-width: 2; animation: ob-ring 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate both; }
+@keyframes ob-ring { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes ob-fade-in { from { opacity: 0; } }
+
+/* Confetti (confetti.js puts the same rules inline; kept here so they are easy to find). */
+.ob-confetti { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 95; }
+
+.ob-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- Centred dialogs: prompt, welcome, finish ----------
+   A column: the words scroll if they must (Tamil at the largest size), the buttons never do. */
+.ob-dialog {
+  position: relative; z-index: 2;
+  width: min(25rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 24px;
+  box-shadow: 0 30px 70px rgba(20, 14, 16, 0.38), 0 2px 8px rgba(20, 14, 16, 0.12);
+  animation: ob-dialog-in 460ms var(--ease-enter) both;
+}
+.ob-dialog:focus { outline: none; }
+@keyframes ob-dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+.ob-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ob-dialog h2 { font-size: 1.5rem; }
+.ob-lead { margin-top: 6px; color: var(--muted); }
+.ob-actions { flex: none; display: grid; gap: 8px; padding: 18px 20px 20px; background: var(--paper); }
+.ob-dialog.is-overflowing > .ob-actions { padding-top: 14px; border-top: 1px solid var(--line); box-shadow: 0 -10px 18px -14px rgba(35, 25, 29, 0.35); }
+/* White text sits on --pink-2 (5.4:1); --pink is 4.4:1, under AA for text this size. */
+.ob-btn-lens { background: var(--pink-2); box-shadow: 0 8px 20px rgba(184, 55, 122, 0.34); }
+.ob-btn-lens:hover:not(:disabled) { background: #9e2f69; }
+/* A button's icon and words set as one run of text: if the words wrap, the icon stays beside
+   the first word (or the last, for a trailing arrow) instead of being left at the button's edge.
+   A word joiner in Tutorial.jsx keeps the icon from wrapping onto a line of its own. */
+.ob-btn-in { display: block; min-width: 0; text-align: center; text-wrap: balance; }
+.ob-btn-in .icon { display: inline-block; vertical-align: -0.22em; }
+.ob-btn-in .ob-btn-lead { margin-inline-end: 8px; }
+.ob-btn-in .ob-btn-trail { margin-inline-start: 6px; }
+
+.ob-round {
+  width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid rgba(35, 25, 29, 0.08);
+  background: rgba(255, 253, 249, 0.94); color: var(--ink);
+  box-shadow: 0 4px 12px rgba(35, 25, 29, 0.14);
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease-ui), background-color var(--t-fast) var(--ease-ui);
+}
+.ob-round:active { transform: scale(0.94); transition-duration: var(--t-press); }
+@media (hover: hover) and (pointer: fine) { .ob-round:hover { background: #fff; } }
+.ob-x { position: absolute; top: 10px; right: 10px; z-index: 3; }
+
+/* Prompt */
+.ob-prompt-body { padding: 18px 20px 0; }
+
+/* Welcome */
+.ob-welcome, .ob-finish { text-align: center; }
+.ob-welcome .ob-scroll { position: relative; padding: 30px 22px 0; overflow-x: hidden; }
+.ob-medal { position: relative; width: 96px; height: 96px; margin: 0 auto; }
+.ob-medal img {
+  position: relative; width: 96px; height: 96px; border-radius: 26px;
+  box-shadow: 0 0 0 7px var(--gold-soft), 0 16px 34px rgba(15, 94, 87, 0.32);
+  animation: ob-medal-in 620ms var(--ease-enter) 60ms both;
+}
+@keyframes ob-medal-in { from { opacity: 0; transform: translateY(10px) scale(0.8); } }
+.ob-medal::before {
+  content: ''; position: absolute; inset: -16px; border-radius: 40px;
+  border: 2px dashed rgba(209, 66, 127, 0.35);
+  animation: ob-fade-in 600ms var(--ease-ui) 300ms both;
+}
+.ob-sprinkle { position: absolute; left: 50%; top: 8px; width: 280px; height: 150px; transform: translateX(-50%); pointer-events: none; }
+.ob-dialog .ob-big { margin-top: 26px; font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.1rem); line-height: 1.15; }
+:lang(ta) .ob-big { line-height: 1.35; }
+/* The app name stays on one line; Tutorial.jsx (fitBrand) shrinks the title so it fits. */
+.ob-brand { white-space: nowrap; }
+.ob-brand.is-wrapping { white-space: normal; }
+.ob-welcome .ob-big, .ob-welcome .ob-lead, .ob-welcome .ob-actions { animation: rise var(--t-enter) var(--ease-enter) both; }
+.ob-welcome .ob-big { animation-delay: 140ms; }
+.ob-welcome .ob-lead { animation-delay: 200ms; }
+.ob-welcome .ob-actions { animation-delay: 260ms; }
+
+/* Finish */
+.ob-finish .ob-scroll { padding: 28px 22px 0; }
+.ob-finish-art { position: relative; width: 104px; height: 104px; margin: 0 auto 18px; }
+.ob-finish-art img {
+  width: 104px; height: 104px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 6px var(--pink-soft), 0 12px 28px rgba(184, 55, 122, 0.24);
+  animation: ob-stamp-in 520ms var(--ease-enter) 80ms both;
+}
+@keyframes ob-stamp-in { from { opacity: 0; transform: scale(1.35) rotate(-14deg); } to { transform: rotate(-6deg); } }
+.ob-finish-art .icon { position: absolute; color: var(--gold); animation: ob-fade-in 400ms var(--ease-ui) 420ms both; }
+.ob-finish-art .ob-spark-1 { top: -6px; right: -14px; }
+.ob-finish-art .ob-spark-2 { bottom: 2px; left: -18px; }
+
+/* ---------- Coach marks ---------- */
+.ob-coach {
+  position: fixed; left: 0; top: 0; z-index: 3;
+  width: min(23rem, var(--ob-cw, calc(100vw - 24px)));
+  display: flex; flex-direction: column;
+  padding: 12px 16px 14px;
+  background: var(--paper);
+  border-radius: 20px;
+  box-shadow: 0 24px 56px rgba(20, 14, 16, 0.4), 0 2px 8px rgba(20, 14, 16, 0.14);
+  animation: ob-coach-in 380ms var(--ease-enter) 160ms both;
+}
+.ob-coach:focus { outline: none; }
+.ob-coach[data-place='above'] { --ob-from: -10px; }
+.ob-coach[data-place='below'] { --ob-from: 10px; }
+@keyframes ob-coach-in { from { opacity: 0; transform: translateY(var(--ob-from, 8px)); } }
+/* If the step count and "Skip tour" cannot share the row (long labels, big text, a narrow
+   phone), Skip drops under the count, still on the right, instead of being squeezed. */
+.ob-coach-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; flex: none; }
+.ob-count { flex: none; white-space: nowrap; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ob-skip {
+  min-width: 0; min-height: 44px; margin: -6px -8px -6px auto; padding: 0 8px;
+  border: 0; border-radius: 10px; background: none; cursor: pointer;
+  color: var(--muted); font-size: 0.875rem; font-weight: 700; text-align: right;
+}
+@media (hover: hover) and (pointer: fine) { .ob-skip:hover { color: var(--ink); } }
+.ob-progress { display: grid; grid-template-columns: repeat(var(--ob-n, 5), minmax(0, 1fr)); gap: 4px; margin: 2px 0 14px; flex: none; }
+.ob-progress span { height: 4px; border-radius: 2px; background: var(--line); }
+.ob-progress .is-done { background: var(--jade); }
+.ob-progress .is-current { background: var(--pink); }
+.ob-chip-main { align-self: flex-start; margin-bottom: 10px; flex: none; }
+.ob-coach-head { display: flex; align-items: center; gap: 12px; flex: none; }
+.ob-coach-icon {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: var(--pink-soft); color: var(--pink-2);
+}
+.ob-coach h2 { font-size: 1.3rem; min-width: 0; }
+.ob-coach-main {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.ob-coach-body { margin-top: 10px; font-size: 0.9375rem; line-height: 1.5; }
+:lang(ta) .ob-coach-body { line-height: 1.65; }
+.ob-coach-body p + p { margin-top: 8px; }
+.ob-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ob-list li { display: flex; align-items: flex-start; gap: 12px; }
+.ob-list-icon {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--jade-soft); color: var(--jade);
+}
+.ob-list li > span:last-child { padding-top: 5px; }
+/* Back and Next share the row; when long words at a big text size cannot fit side by side
+   (Tamil at "largest"), they stack with Next on top instead of running out of the card. */
+.ob-coach-nav { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 8px; margin-top: 14px; flex: none; }
+.ob-coach-nav .btn { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 10px 14px; }
+
+/* Arrow from the card to the target: drawn in, then a gentle nudge (no bounce). */
+.ob-arrow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.ob-arrow path { fill: none; stroke: #fff3e3; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ob-arrow .ob-arrow-shadow { stroke: rgba(20, 14, 16, 0.35); stroke-width: 5; }
+.ob-arrow-g { animation: ob-nudge 1.5s cubic-bezier(0.45, 0, 0.55, 1) 1.1s infinite alternate; }
+.ob-arrow-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ob-draw 520ms var(--ease-enter) 380ms forwards; }
+.ob-arrow-head { opacity: 0; animation: ob-head 200ms var(--ease-ui) 820ms forwards; }
+@keyframes ob-draw { to { stroke-dashoffset: 0; } }
+@keyframes ob-head { to { opacity: 1; } }
+@keyframes ob-nudge { to { transform: translate(var(--ob-nx, 0px), var(--ob-ny, 0px)); } }
+
+/* Numbered badge on the spotlight's corner. */
+.ob-badge {
+  position: fixed; left: 0; top: 0; z-index: 2;
+  width: 30px; height: 30px;
+  pointer-events: none;
+  transition: transform 480ms var(--ease-travel);
+}
+.ob-badge.ob-instant { transition: none; }
+.ob-badge span {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--pink-2); color: #fff;
+  border: 2px solid #fff3e3;
+  font: 800 15px/1 var(--body);
+  box-shadow: 0 4px 12px rgba(20, 14, 16, 0.3);
+  animation: ob-badge-in 360ms var(--ease-enter) 420ms both;
+}
+@keyframes ob-badge-in { from { opacity: 0; transform: scale(0.6); } }
+
+/* ---------- The looping "how it works" film ---------- */
+@property --ob-wl { syntax: '<color>'; inherits: true; initial-value: #93d3b8; }
+@property --ob-wm { syntax: '<color>'; inherits: true; initial-value: #e9579b; }
+@property --ob-wr { syntax: '<color>'; inherits: true; initial-value: #94c4e6; }
+@property --ob-sl { syntax: '<color>'; inherits: true; initial-value: #76bda2; }
+@property --ob-sm { syntax: '<color>'; inherits: true; initial-value: #cc4384; }
+@property --ob-sr { syntax: '<color>'; inherits: true; initial-value: #77aad0; }
+@property --ob-sh { syntax: '<color>'; inherits: true; initial-value: #2e7d74; }
+@property --ob-trim { syntax: '<color>'; inherits: true; initial-value: #fff3e3; }
+@property --ob-sky1 { syntax: '<color>'; inherits: true; initial-value: #bfe3f5; }
+@property --ob-sky2 { syntax: '<color>'; inherits: true; initial-value: #fff4e4; }
+@property --ob-sun { syntax: '<color>'; inherits: true; initial-value: #ffd45c; }
+@property --ob-road { syntax: '<color>'; inherits: true; initial-value: #6e6560; }
+@property --ob-at { syntax: '<color>'; inherits: true; initial-value: #e8735a; }
+@property --ob-ab { syntax: '<color>'; inherits: true; initial-value: #2b3346; }
+@property --ob-bt { syntax: '<color>'; inherits: true; initial-value: #f2c14e; }
+@property --ob-bb { syntax: '<color>'; inherits: true; initial-value: #3b6fb6; }
+@property --ob-ct { syntax: '<color>'; inherits: true; initial-value: #2e8c7e; }
+@property --ob-cb { syntax: '<color>'; inherits: true; initial-value: #26344f; }
+
+.ob-loop { position: relative; overflow: hidden; border-radius: 24px 24px 0 0; background: #fff9f0; }
+.ob-stage { margin: 0; }
+.ob-svg { display: block; width: 100%; height: auto; aspect-ratio: 320 / 220; }
+.ob-pause { position: absolute; top: 10px; left: 10px; z-index: 2; }
+.ob-capband { padding: 10px 18px 12px; background: var(--cream); border-top: 1px solid var(--line); }
+.ob-dots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+.ob-dot { position: relative; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ob-dot::after { content: ''; position: absolute; inset: 0; background: var(--pink); transform-origin: 0 50%; transform: scaleX(0); }
+.ob-caps { display: grid; margin: 0; padding: 0; list-style: none; }
+.ob-cap { grid-area: 1 / 1; display: flex; align-items: flex-start; gap: 10px; font-weight: 700; font-size: 0.9375rem; line-height: 1.35; }
+:lang(ta) .ob-cap { line-height: 1.5; }
+.ob-cap-n {
+  flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--pink-2); color: #fff; font-size: 0.75rem; font-weight: 800; line-height: 1;
+}
+.ob-cap > span:last-child { padding-top: 0.08rem; }
+
+.ob-chip-text { font-family: var(--body); font-weight: 700; letter-spacing: 0; }
+.ob-sky1 { stop-color: var(--ob-sky1); }
+.ob-sky2 { stop-color: var(--ob-sky2); }
+.ob-sun { fill: var(--ob-sun); }
+.ob-road { fill: var(--ob-road); }
+
+/* One 10 s clock for every moving part, so the captions stay in step and the loop is seamless.
+   Each keyframe list ends where it starts. */
+.ob-loop .a {
+  animation-duration: 10s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.ob-loop.is-paused .a, .ob-loop.is-paused .ob-dot::after { animation-play-state: paused; }
+
+.ob-svg { animation-name: ob-era; }
+.ob-phone { animation-name: ob-phone; }
+.ob-pass { animation-name: ob-pass; }
+.ob-dim { opacity: 0; animation-name: ob-dim; }
+.ob-scan { opacity: 0; animation-name: ob-scan; }
+.ob-brackets { opacity: 0; transform-box: fill-box; transform-origin: center; animation-name: ob-brackets; }
+.ob-ar { opacity: 0; animation-name: ob-ar; }
+.ob-rise { transform-box: fill-box; transform-origin: 50% 100%; }
+.ob-rise-l { animation-name: ob-rise-l; }
+.ob-rise-m { animation-name: ob-rise-m; }
+.ob-rise-r { animation-name: ob-rise-r; }
+.ob-cloud { animation-name: ob-cloud; }
+.ob-pop { transform-box: fill-box; transform-origin: 50% 100%; }
+.ob-pop-a { animation-name: ob-pop-a; }
+.ob-pop-b { animation-name: ob-pop-b; }
+.ob-pop-c { animation-name: ob-pop-c; }
+.ob-loop .ob-bob { animation-name: ob-bob; animation-duration: 1.1s; animation-direction: alternate; }
+.ob-loop .ob-bob-b { animation-duration: 1.35s; }
+.ob-loop .ob-bob-c { animation-duration: 0.9s; }
+.ob-2020 { animation-name: ob-2020; }
+.ob-1960 { opacity: 0; animation-name: ob-1960; }
+.ob-1930 { opacity: 0; animation-name: ob-1930; }
+.ob-chip { opacity: 0; animation-name: ob-chip; }
+.ob-era-1 { animation-name: ob-era-1; }
+.ob-era-2 { opacity: 0; animation-name: ob-era-2; }
+.ob-era-3 { opacity: 0; animation-name: ob-era-3; }
+.ob-sheet { animation-name: ob-sheet; }
+.ob-tap { opacity: 0; animation-name: ob-tap; }
+.ob-ripple { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ob-ripple-1 { animation-name: ob-ripple-1; }
+.ob-ripple-2 { animation-name: ob-ripple-2; }
+.ob-door-glow { opacity: 0; animation-name: ob-door-glow; }
+.ob-leaf { transform-box: fill-box; animation-name: ob-leaf; }
+.ob-leaf-l { transform-origin: 0 50%; }
+.ob-leaf-r { transform-origin: 100% 50%; }
+.ob-stamp { opacity: 0; transform-box: fill-box; transform-origin: center; animation-name: ob-stamp; }
+.ob-stamp-ring { opacity: 0; transform-box: fill-box; transform-origin: center; animation-name: ob-stamp-ring; }
+.ob-cap-1 { animation-name: ob-cap-1; }
+.ob-cap-2 { opacity: 0; animation-name: ob-cap-2; }
+.ob-cap-3 { opacity: 0; animation-name: ob-cap-3; }
+.ob-cap-4 { opacity: 0; animation-name: ob-cap-4; }
+.ob-dot::after { animation: 10s linear infinite both; }
+.ob-dot-1::after { animation-name: ob-seg-1; }
+.ob-dot-2::after { animation-name: ob-seg-2; }
+.ob-dot-3::after { animation-name: ob-seg-3; }
+.ob-dot-4::after { animation-name: ob-seg-4; }
+
+/* Timeline (10 s): 0-1.1 s phone rises to the houses, 1.2-2.2 s scan and lock on,
+   2-3 s the toon street grows with its people, 2020s -> 1950s-60s at 3.8 s -> 1930s at 5.2 s
+   (colours stay rich in every era), 6.2 s tap a person (story sheet), 7.7 s tap the door
+   (it opens), 8.5 s a stamp lands, 8.9-9.7 s phone lowers. */
+
+/* Era palettes. 2020s: the real Koon Seng Road pastels. 1950s-60s: marigold, coral, seafoam.
+   1930s: terracotta, Peranakan jade, rose. */
+@keyframes ob-era {
+  0%, 36%, 99%, 100% {
+    --ob-wl: #93d3b8; --ob-sl: #76bda2; --ob-wm: #e9579b; --ob-sm: #cc4384; --ob-wr: #94c4e6; --ob-sr: #77aad0;
+    --ob-sh: #2e7d74; --ob-trim: #fff3e3; --ob-sky1: #bfe3f5; --ob-sky2: #fff4e4; --ob-sun: #ffd45c; --ob-road: #6e6560;
+    --ob-at: #e8735a; --ob-ab: #2b3346; --ob-bt: #f2c14e; --ob-bb: #3b6fb6; --ob-ct: #2e8c7e; --ob-cb: #26344f;
+  }
+  39%, 50% {
+    --ob-wl: #f2c46b; --ob-sl: #dcaa52; --ob-wm: #ef8c78; --ob-sm: #d9735f; --ob-wr: #8fd0be; --ob-sr: #6fb8a4;
+    --ob-sh: #3d6fa0; --ob-trim: #fff8ec; --ob-sky1: #ffe0b5; --ob-sky2: #fff4e2; --ob-sun: #ffc84a; --ob-road: #7d6a5c;
+    --ob-at: #fffdf9; --ob-ab: #3e5c76; --ob-bt: #4f9fd6; --ob-bb: #0f5e57; --ob-ct: #f2c14e; --ob-cb: #8c4a2f;
+  }
+  53%, 96% {
+    --ob-wl: #e79a64; --ob-sl: #cf8250; --ob-wm: #4fae98; --ob-sm: #3c957f; --ob-wr: #e58aae; --ob-sr: #cc7095;
+    --ob-sh: #1f5c55; --ob-trim: #fff0d6; --ob-sky1: #ffd39a; --ob-sky2: #fdebd0; --ob-sun: #ffb547; --ob-road: #b48a60;
+    --ob-at: #f4e3c3; --ob-ab: #5b3a2e; --ob-bt: #fffdf9; --ob-bb: #b8377a; --ob-ct: #e25c7a; --ob-cb: #4e3a30;
+  }
+}
+
+@keyframes ob-phone {
+  0%, 2% { transform: translateY(200px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  11%, 89% { transform: translateY(0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  97%, 100% { transform: translateY(200px); }
+}
+/* The camera view counter-moves, so the phone reads as a window onto the real street. */
+@keyframes ob-pass {
+  0%, 2% { transform: translateY(-200px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  11%, 89% { transform: translateY(0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  97%, 100% { transform: translateY(-200px); }
+}
+@keyframes ob-dim {
+  0%, 9% { opacity: 0; }
+  15%, 88% { opacity: 0.24; }
+  96%, 100% { opacity: 0; }
+}
+@keyframes ob-scan {
+  0%, 11% { opacity: 0; transform: translateY(0); }
+  12% { opacity: 1; transform: translateY(0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  20% { opacity: 1; transform: translateY(118px); }
+  22%, 100% { opacity: 0; transform: translateY(118px); }
+}
+@keyframes ob-brackets {
+  0%, 10% { opacity: 0; transform: scale(1.12); }
+  13% { opacity: 1; transform: scale(1.12); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  17%, 20% { opacity: 1; transform: scale(1); }
+  23%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes ob-ar {
+  0%, 19% { opacity: 0; }
+  22%, 90% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+@keyframes ob-rise-l {
+  0%, 19.5% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  25%, 94% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0); }
+}
+@keyframes ob-rise-m {
+  0%, 20.5% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  26%, 94% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0); }
+}
+@keyframes ob-rise-r {
+  0%, 21.5% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  27%, 94% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0); }
+}
+@keyframes ob-cloud {
+  0%, 20% { transform: translateX(0); animation-timing-function: linear; }
+  94% { transform: translateX(12px); }
+  100% { transform: translateX(0); }
+}
+@keyframes ob-pop-a {
+  0%, 25% { opacity: 0; transform: scale(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  28.5%, 94% { opacity: 1; transform: scale(1); }
+  95%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes ob-pop-b {
+  0%, 26% { opacity: 0; transform: scale(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  29.5%, 94% { opacity: 1; transform: scale(1); }
+  95%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes ob-pop-c {
+  0%, 27% { opacity: 0; transform: scale(0); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  30.5%, 94% { opacity: 1; transform: scale(1); }
+  95%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes ob-bob { to { transform: translateY(-1.2px); } }
+@keyframes ob-2020 { 0%, 36% { opacity: 1; } 39%, 97% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ob-1960 { 0%, 36% { opacity: 0; } 39%, 50% { opacity: 1; } 53%, 100% { opacity: 0; } }
+@keyframes ob-1930 { 0%, 50% { opacity: 0; } 53%, 95% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes ob-chip {
+  0%, 24% { opacity: 0; transform: translateY(-4px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  27%, 90% { opacity: 1; transform: translateY(0); }
+  93%, 100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes ob-era-1 {
+  0%, 36% { opacity: 1; transform: translateY(0); }
+  39% { opacity: 0; transform: translateY(-6px); }
+  97% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes ob-era-2 {
+  0%, 36% { opacity: 0; transform: translateY(6px); }
+  39%, 50% { opacity: 1; transform: translateY(0); }
+  53%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes ob-era-3 {
+  0%, 50% { opacity: 0; transform: translateY(6px); }
+  53%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes ob-sheet {
+  0%, 64% { transform: translateY(84px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  67.5%, 72% { transform: translateY(0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  75%, 100% { transform: translateY(84px); }
+}
+@keyframes ob-tap {
+  0%, 56% { opacity: 0; transform: translate(150px, 200px) scale(1); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  61.5% { opacity: 1; transform: translate(73px, 146px) scale(1); }
+  62.5% { transform: translate(73px, 146px) scale(0.86); }
+  63.8% { transform: translate(73px, 146px) scale(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  67.5%, 72% { transform: translate(128px, 166px) scale(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  76% { transform: translate(55px, 134px) scale(1); }
+  77% { transform: translate(55px, 134px) scale(0.86); }
+  78.3% { transform: translate(55px, 134px) scale(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  82% { opacity: 1; transform: translate(150px, 200px) scale(1); }
+  84%, 100% { opacity: 0; transform: translate(150px, 200px) scale(1); }
+}
+@keyframes ob-ripple-1 {
+  0%, 62.4% { opacity: 0; transform: scale(0.6); }
+  62.5% { opacity: 1; transform: scale(0.6); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  66.5%, 100% { opacity: 0; transform: scale(3.2); }
+}
+@keyframes ob-ripple-2 {
+  0%, 76.9% { opacity: 0; transform: scale(0.6); }
+  77% { opacity: 1; transform: scale(0.6); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  81%, 100% { opacity: 0; transform: scale(3.2); }
+}
+@keyframes ob-door-glow { 0%, 77.5% { opacity: 0; } 81%, 90% { opacity: 1; } 93%, 100% { opacity: 0; } }
+@keyframes ob-leaf {
+  0%, 77.5% { transform: scaleX(1); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  80.5%, 93% { transform: scaleX(0.14); }
+  95%, 100% { transform: scaleX(1); }
+}
+@keyframes ob-stamp {
+  0%, 82% { opacity: 0; transform: scale(1.7) rotate(-16deg); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  85.5%, 91% { opacity: 1; transform: scale(1) rotate(-6deg); }
+  94%, 100% { opacity: 0; transform: scale(1) rotate(-6deg); }
+}
+@keyframes ob-stamp-ring {
+  0%, 85% { opacity: 0; transform: scale(1); }
+  85.5% { opacity: 0.9; transform: scale(1); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  90%, 100% { opacity: 0; transform: scale(1.5); }
+}
+/* Captions hand over one after the other (out, then in), never overlapping. */
+@keyframes ob-cap-1 {
+  0%, 21.5% { opacity: 1; transform: translateY(0); }
+  23%, 98.3% { opacity: 0; transform: translateY(-4px); }
+  98.4% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes ob-cap-2 {
+  0%, 23.4% { opacity: 0; transform: translateY(4px); }
+  25%, 57.5% { opacity: 1; transform: translateY(0); }
+  59%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes ob-cap-3 {
+  0%, 59.4% { opacity: 0; transform: translateY(4px); }
+  61%, 79.5% { opacity: 1; transform: translateY(0); }
+  81%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes ob-cap-4 {
+  0%, 81.4% { opacity: 0; transform: translateY(4px); }
+  83%, 96.5% { opacity: 1; transform: translateY(0); }
+  98%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes ob-seg-1 { 0% { opacity: 1; transform: scaleX(0); } 24%, 98% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes ob-seg-2 { 0%, 24% { opacity: 1; transform: scaleX(0); } 60%, 98% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes ob-seg-3 { 0%, 60% { opacity: 1; transform: scaleX(0); } 82%, 98% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes ob-seg-4 { 0%, 82% { opacity: 1; transform: scaleX(0); } 97%, 98% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+
+/* Short landscape screens: film on the left, words on the right, buttons side by side. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ob-prompt { width: min(48rem, calc(100vw - 24px)); }
+  .ob-prompt .ob-scroll { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; }
+  .ob-loop { border-radius: 24px 0 0 0; }
+  .ob-prompt-body { padding: 20px; }
+  .ob-prompt .ob-actions { grid-template-columns: 1fr 1fr; padding-top: 12px; padding-bottom: 14px; }
+}
+
+/* Compact coach card: Tutorial.jsx adds .is-compact on short screens (a phone on its side) and
+   whenever the words would otherwise have to scroll inside the card (Tamil at the largest size).
+   It drops the extras so the title and text get the room; "Step 1 of 5" stays, and the arrow
+   gets shorter (SHORT_GAP). */
+.ob-coach.is-compact { padding: 10px 14px 12px; }
+.ob-coach.is-compact .ob-progress, .ob-coach.is-compact .ob-chip-main { display: none; }
+.ob-coach.is-compact .ob-coach-top { margin-bottom: 4px; }
+.ob-coach.is-compact .ob-coach-icon { width: 36px; height: 36px; border-radius: 12px; }
+.ob-coach.is-compact h2 { font-size: 1.15rem; }
+.ob-coach.is-compact .ob-coach-body { margin-top: 6px; }
+.ob-coach.is-compact .ob-list { gap: 6px; }
+.ob-coach.is-compact .ob-list-icon { width: 30px; height: 30px; }
+.ob-coach.is-compact .ob-list li > span:last-child { padding-top: 3px; }
+.ob-coach.is-compact .ob-coach-nav { margin-top: 8px; }
+
+/* ---------- Reduced motion: a still frame, no glide, no confetti ----------
+   Keyed off the .ob-reduced class (set from prefers-reduced-motion), so forcing the flag in
+   Tutorial.jsx is enough to see this version. The still frame pauses the film's clock at
+   4.6 s (1950s-60s, people on the street); the selectors outrank the global reduced-motion
+   rule in index.css, which would otherwise jump every part to its last keyframe. */
+.ob-reduced *, .ob-reduced *::before, .ob-reduced *::after {
+  animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+.ob-reduced .ob-loop .a {
+  animation-duration: 10s !important; animation-delay: -4.6s !important;
+  animation-play-state: paused !important; animation-iteration-count: infinite !important;
+}
+.ob-reduced .ob-loop .ob-cap { animation: none !important; opacity: 1; transform: none; grid-area: auto; }
+.ob-reduced .ob-caps { gap: 8px; }
+.ob-reduced .ob-dots, .ob-reduced .ob-pause { display: none; }
+.ob-reduced .ob-arrow-line { stroke-dashoffset: 0; }
+.ob-reduced .ob-arrow-head { opacity: 1; }

@@ -1,0 +1,10 @@
+/* Passport fit for translated text. Stamp and badge names can be one long word
+   (Tamil at "largest"), so the two columns stay equal and long words wrap
+   inside their tile instead of widening the page. */
+.screen .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.screen .stamp { min-width: 0; }
+
+/* Card footer: the collector and the stamp count wrap as whole phrases, the count
+   stepping under the collector on the right, instead of each breaking into a column. */
+.pass-foot-row { flex-wrap: wrap; gap: 2px 12px; }
+.pass-foot-row > span:last-child { margin-left: auto; text-align: right; }
