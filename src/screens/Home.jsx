@@ -7,6 +7,7 @@ import { SEASONS, CURRENT_SEASON, SPOTS, upcoming } from '../content';
 import { STREET_URL, AZULEJO_URL, LOGO_URL, STAMP_PERANAKAN_URL } from '../art/art';
 import { usePassport } from '../store';
 import { t } from '../i18n';
+import { replayTour } from '../onboarding/store'; // tour
 
 // [icon, key] -> home.step.<key>.title / .text
 const STEPS = [
@@ -55,7 +56,7 @@ export default function Home() {
         <div className="hero-art">
           <img src={STREET_URL} alt={t('home.heroAlt')} />
         </div>
-        <button type="button" className="btn btn-primary btn-block btn-lg lens-cta" onClick={() => navigate('/lens')}>
+        <button type="button" className="btn btn-primary btn-block btn-lg lens-cta" data-tour="lens" onClick={() => navigate('/lens')}>
           <Icon name="scan" /> {t('home.openLens')}
         </button>
         <button type="button" className="link small hero-walk" onClick={() => navigate('/lens?mode=walk')}>
@@ -72,6 +73,9 @@ export default function Home() {
           </div>
         ))}
       </section>
+      <button type="button" className="link small tour-replay" data-tour="replay" onClick={() => replayTour()}>
+        <Icon name="sparkle" size={16} /> {t('tour.replay')}
+      </button>
 
       <section className="section">
         <div className="section-head"><h2>{t('home.spotsTitle')}</h2></div>

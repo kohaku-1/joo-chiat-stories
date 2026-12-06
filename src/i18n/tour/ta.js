@@ -1,2 +1,66 @@
-// Tutorial strings (namespace 'tour'). Filled in by the first-visit tutorial.
-export default {};
+// First-visit tutorial, Tamil (Singapore usage). Place names stay as on the street signs.
+// Heritage = மரபுடைமை, passport = கடப்பிதழ், stamp = முத்திரை, badge = வில்லை (as in ui/ta.js),
+// workshop = பயிலரங்கு, app tour = வழிகாட்டி.
+export default {
+  // Prompt modal
+  'tour.prompt.title': 'சிறு வழிகாட்டி வேண்டுமா?',
+  'tour.prompt.text': 'Joo Chiat Stories எப்படிச் செயல்படுகிறது என்பதைச் சுமார் ஒரு நிமிடத்தில் பாருங்கள்.',
+  'tour.prompt.yes': 'ஆம், காட்டுங்கள்',
+  'tour.prompt.no': 'இப்போது வேண்டாம்',
+  'tour.prompt.close': 'மூடிவிட்டு வழிகாட்டியைத் தவிர்க்கவும்',
+
+  // Looping animation (captions follow the loop)
+  'tour.loop.label': 'மரபுடைமை லென்ஸ் எப்படிச் செயல்படுகிறது',
+  'tour.loop.pause': 'அசைவூட்டத்தை இடைநிறுத்தவும்',
+  'tour.loop.play': 'அசைவூட்டத்தை இயக்கவும்',
+  'tour.loop.point': 'Koon Seng Road வீடுகளை நோக்கி லென்ஸைக் காட்டுங்கள்',
+  'tour.loop.eras': 'ஐந்து காலகட்டங்களின் தெரு வாழ்க்கை அவற்றிலிருந்து எழுகிறது',
+  'tour.loop.tap': 'கதையை அறிய ஒருவரை, அல்லது உள்ளே செல்ல ஒரு கதவைத் தட்டுங்கள்',
+  'tour.loop.stamp': 'உங்கள் மரபுடைமைக் கடப்பிதழுக்கு ஒரு முத்திரையைச் சேகரியுங்கள்',
+
+  // Welcome
+  'tour.welcome.title': 'Joo Chiat Stories-க்கு வரவேற்கிறோம்!',
+  'tour.welcome.text': 'விரைவாகச் சுற்றிப் பார்ப்போம். ஒரு நிமிடம்தான் ஆகும்.',
+  'tour.welcome.start': 'தொடங்குங்கள்',
+
+  // Coach marks
+  'tour.progress': 'படி {step} / {total}',
+  'tour.announce': 'படி {step} / {total}. {title}',
+  'tour.highlight': 'பக்கத்தில் சுட்டிக்காட்டப்படுவது: {name}',
+  'tour.skip': 'தவிர்க்கவும்',
+  'tour.back': 'முந்தையது',
+  'tour.next': 'அடுத்தது',
+
+  'tour.lens.chip': 'முக்கிய அம்சம்',
+  'tour.lens.title': 'மரபுடைமை லென்ஸ்',
+  'tour.lens.text':
+    'இதைத் திறந்து, Koon Seng Road வீடுகளின் மேல்தளங்களை நோக்கியோ அச்சிட்ட அட்டையை நோக்கியோ உங்கள் கேமராவைக் காட்டுங்கள்.',
+  'tour.lens.eras': '1930களிலிருந்து இன்று வரை, ஐந்து காலகட்டங்களின் தெரு வாழ்க்கை அந்த வீடுகளிலிருந்து எழுகிறது.',
+
+  'tour.explore.title': 'தட்டி ஆராயுங்கள்',
+  'tour.explore.people': 'ஒருவரின் கதையை அறிய அவரைத் தட்டுங்கள்.',
+  'tour.explore.door': 'ஒரு குடும்ப வீட்டினுள் செல்லக் கதவைத் தட்டுங்கள்.',
+  'tour.explore.stamp': 'வீடுகளைக் கண்டறிந்ததும், உங்கள் மரபுடைமைக் கடப்பிதழில் ஒரு முத்திரை சேரும்.',
+
+  'tour.stories.title': 'கதைகள்',
+  'tour.stories.text':
+    '1930களை இன்றுடன் ஒப்பிடுங்கள், வீட்டு முகப்பை எப்படிப் படிப்பது என்று அறியுங்கள், பெரனாக்கான் மக்கள் யார் என்று தெரிந்துகொள்ளுங்கள்.',
+
+  'tour.events.title': 'நிகழ்வுகள்',
+  'tour.events.text':
+    'லென்ஸில் நீங்கள் ஸ்கேன் செய்யும் இடங்களில், இரு வாரங்களுக்கு ஒருமுறை சனிக்கிழமைகளில் நேரடிப் பங்கேற்பு நடவடிக்கைகள். ஒரு பயிலரங்கில் வருகையைப் பதிவுசெய்து வில்லை பெறுங்கள்.',
+
+  'tour.passport.title': 'கடப்பிதழ்',
+  'tour.passport.text':
+    'உங்கள் முத்திரைகளும் வில்லைகளும் இங்கே இருக்கும். ஒரு முத்திரையும் ஒரு வில்லையும் சேர்ந்தால், அருகிலுள்ள உணவகத்தில் ஒரு வெகுமதி கிடைக்கும் (தற்போது இது ஒரு கருத்துரு மட்டுமே).',
+
+  // Finish
+  'tour.finish.title': 'மற்றவற்றை நீங்களே ஆராயுங்கள்',
+  'tour.finish.text':
+    'வழிகாட்டி இத்துடன் முடிகிறது. லென்ஸிலிருந்து தொடங்குவது சிறந்தது; மற்ற அனைத்தும் ஒரு தட்டலில் கிடைக்கும்.',
+  'tour.finish.lens': 'லென்ஸை முயலுங்கள்',
+  'tour.finish.explore': 'நானே ஆராய்கிறேன்',
+
+  // Home link
+  'tour.replay': 'வழிகாட்டியை மீண்டும் பாருங்கள்',
+};

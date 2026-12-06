@@ -92,6 +92,7 @@ export function BottomNav({ route }) {
       {NAV.map(([path, icon, label]) => (
         <button
           key={path}
+          data-tour={label.replace('.', '-')}
           type="button"
           className={`nav-item ${path === '/lens' ? 'nav-lens' : ''} ${isActive(path) ? 'active' : ''}`}
           aria-current={isActive(path) ? 'page' : undefined}
