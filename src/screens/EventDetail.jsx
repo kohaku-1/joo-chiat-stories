@@ -3,7 +3,7 @@ import { TopBar } from '../components/Common';
 import { EVENTS, SPOTS, slug } from '../content';
 import { HOUSE_NOW_URL, BADGE_URL, BADGE_LOCKED_URL } from '../art/art';
 import { navigate } from '../router';
-import { useBadges, useLocalState } from '../store';
+import { liveTotal, useBadges, useCounters, useLocalState } from '../store';
 import { t, langInfo } from '../i18n';
 import './event.css';
 
@@ -14,6 +14,7 @@ export default function EventDetail({ id }) {
   const e = EVENTS.find((x) => x.id === id);
   const [interested, setInterested] = useLocalState('jcs-interested', {});
   const badges = useBadges();
+  const stats = useCounters();
   if (!e) {
     return (
       <div className="screen">
@@ -45,6 +46,15 @@ export default function EventDetail({ id }) {
         <div><Icon name="pin" /><span>{e.place}</span></div>
         <div><Icon name="users" /><span>{t('eventDetail.host', { host: e.host })}</span></div>
         <div><Icon name="ticket" /><span>{e.price}{e.capacity ? ` · ${t('eventDetail.places', { count: e.capacity })}` : ''}</span></div>
+        {stats && (
+          <div>
+            <Icon name="heart" />
+            <span>
+              {t('eventDetail.interestCount', { count: liveTotal(stats, `interest.${e.id}`, on) })}
+              {e.badge ? ` · ${t('eventDetail.checkedIn', { count: liveTotal(stats, `checkin.${e.badge}`, badges.has(e.badge)) })}` : ''}
+            </span>
+          </div>
+        )}
       </section>
 
       <section className="section">

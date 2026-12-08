@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { syncSoon } from './sync';
+import { loadCounters, syncSoon } from './sync';
 
 // localStorage can be missing or blocked (private mode), so every access is guarded.
 const read = (key, fallback) => {
@@ -81,6 +81,30 @@ export function useVouchers() {
     reset: () => setVouchers({}),
   };
 }
+
+// Shared totals: undefined while loading, null offline
+let shared;
+export function useCounters(fresh = false) {
+  const [stats, setStats] = useState();
+  useEffect(() => {
+    if (fresh || !shared) {
+      shared = loadCounters().catch(() => {
+        shared = null;
+        return null;
+      });
+    }
+    let live = true;
+    shared.then((s) => live && setStats(s));
+    return () => {
+      live = false;
+    };
+  }, [fresh]);
+  return stats;
+}
+
+// Updates this device's total immediately when tapped
+export const liveTotal = (stats, name, mine) =>
+  Math.max(0, (stats.totals[name] ?? 0) - (stats.mine[name] ? 1 : 0) + (mine ? 1 : 0));
 
 // A reward unlocks once every stamp and badge it asks for is collected.
 // Each requirement comes back with `at`, the time it was collected (0 if not yet).

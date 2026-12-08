@@ -28,3 +28,9 @@ dist-ssr
 # 8th Wall engine, copied from node_modules by scripts/copy-xr.mjs
 public/external/
 .gstack/
+
+# Lens debug tool output
+devtools/lens-debug/*.y4m
+devtools/lens-debug/*.png
+devtools/lens-debug/prof-*/
+devtools/lens-debug/result-*.json
