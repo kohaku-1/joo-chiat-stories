@@ -1,6 +1,6 @@
 // Optional cloud save. Progress lives in this browser by default; a visitor can
 // choose to save it under a username and load it on another device.
-// The backend is whatever src/cloud/index.js exports (none right now).
+// The backend is whatever src/cloud/index.js exports (Firebase, once configured).
 import { cloud } from './cloud/index.js';
 
 const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested', vouchers: 'jcs-vouchers' };
