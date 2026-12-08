@@ -11,6 +11,7 @@ import Share from './screens/Share';
 import PrintMarker from './screens/PrintMarker';
 import { CheckIn, CheckInQr } from './screens/CheckIn';
 import Voucher from './screens/Voucher';
+import Stats from './screens/Stats';
 import { t } from './i18n';
 import TutorialHost from './onboarding/TutorialHost'; // tour
 
@@ -29,6 +30,7 @@ const ROUTES = [
   [/^\/checkin\/([\w-]+)$/, (m) => <CheckIn id={m[1]} />],
   [/^\/checkin-qr\/([\w-]+)$/, (m) => <CheckInQr id={m[1]} />],
   [/^\/voucher\/([\w-]+)$/, (m) => <Voucher id={m[1]} />],
+  [/^\/stats$/, () => <Stats />],
 ];
 
 export default function App() {

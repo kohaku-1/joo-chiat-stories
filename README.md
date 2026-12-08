@@ -6,6 +6,7 @@ Prototype web app for Team High5's PROID solution pitch (URA Identity Nodes, Kat
 - **Cultural seasons**: Season 1 (Peranakan) is live; Season 2 (Eurasian) is a preview screen.
 - **Events**: sample biweekly Saturday activities run with local stakeholders, linked from each Lens spot ("Happening here").
 - **Heritage Passport**: scanning a spot collects a stamp; event check-ins give badges; both together unlock a concept voucher.
+- **Shared totals**: visits, stamps, check-ins and event interest are added up across everyone in Firebase. Event pages show interest and check-ins; `#/stats` shows everything.
 
 ## Run locally
 
@@ -13,6 +14,9 @@ Prototype web app for Team High5's PROID solution pitch (URA Identity Nodes, Kat
 npm install
 npm run dev
 ```
+
+Username saves and shared totals need the Firebase settings in `.env.local` (see
+[src/cloud/README.md](src/cloud/README.md)). Everything else works without them.
 
 `npm run check` runs the self-tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches and pull requests.
 

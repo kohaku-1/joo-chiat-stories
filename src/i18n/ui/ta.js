@@ -99,6 +99,8 @@ export default {
   'eventDetail.notFound': 'அந்த நிகழ்வைக் கண்டுபிடிக்க முடியவில்லை.',
   'eventDetail.host': 'இணைந்து நடத்துவோர்: {host}',
   'eventDetail.places': '{count} பேருக்கு இடம்',
+  'eventDetail.interestCount': '{count} பேர் ஆர்வம் தெரிவித்துள்ளனர்',
+  'eventDetail.checkedIn': '{count} பேர் வருகையைப் பதிவு செய்துள்ளனர்',
   'eventDetail.whatYoullDo': 'நீங்கள் செய்யப்போவது',
   'eventDetail.offer': 'செயலிச் சலுகை',
   'eventDetail.badgeGot': 'வில்லை பெறப்பட்டது',
