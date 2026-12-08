@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // Keyed by username, with no password
+    match /progress/{username} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && username.matches('[a-z0-9_]{3,20}')
+        && request.resource.data.keys().hasOnly(['stamps', 'badges', 'interested', 'vouchers', 'savedAt'])
+        && request.resource.data.stamps is map
+        && request.resource.data.badges is map
+        && request.resource.data.interested is map
+        && request.resource.data.vouchers is map
+        && request.resource.data.savedAt is int;
+    }
+
+    // Shared totals
+    match /counters/{name} {
+      allow get, list: if true;
+      allow create: if signedIn() && validCounter(name)
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if signedIn() && validCounter(name)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n'])
+        && (request.resource.data.n == resource.data.n + 1
+          || (name.matches('interest[.].+') && request.resource.data.n == resource.data.n - 1));
+    }
+
+    function validCounter(name) {
+      return name.matches('visitors|(stamp|checkin|interest|voucher-claimed|voucher-used)[.][a-z0-9-]+');
+    }
+  }
+}
