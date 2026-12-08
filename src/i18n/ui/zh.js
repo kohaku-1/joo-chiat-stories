@@ -91,6 +91,8 @@ export default {
   'eventDetail.notFound': '找不到这个活动。',
   'eventDetail.host': '与{host}合办',
   'eventDetail.places': '名额{count}个',
+  'eventDetail.interestCount': '{count}人有兴趣',
+  'eventDetail.checkedIn': '{count}人已签到',
   'eventDetail.whatYoullDo': '活动内容',
   'eventDetail.offer': '应用专属优惠',
   'eventDetail.badgeGot': '已获得徽章',

@@ -93,6 +93,8 @@ export default {
   'eventDetail.notFound': 'Acara itu tidak dapat ditemui.',
   'eventDetail.host': 'Dikendalikan bersama {host}',
   'eventDetail.places': '{count} tempat',
+  'eventDetail.interestCount': '{count} berminat',
+  'eventDetail.checkedIn': '{count} sudah daftar masuk',
   'eventDetail.whatYoullDo': 'Aktiviti anda',
   'eventDetail.offer': 'Tawaran aplikasi',
   'eventDetail.badgeGot': 'Lencana sudah dikumpul',

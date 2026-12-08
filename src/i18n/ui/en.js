@@ -92,6 +92,8 @@ export default {
   'eventDetail.notFound': 'That event couldn’t be found.',
   'eventDetail.host': 'Run with {host}',
   'eventDetail.places': '{count} places',
+  'eventDetail.interestCount': '{count} interested',
+  'eventDetail.checkedIn': '{count} checked in',
   'eventDetail.whatYoullDo': 'What you’ll do',
   'eventDetail.offer': 'App offer',
   'eventDetail.badgeGot': 'Badge collected',
