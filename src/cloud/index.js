@@ -1,5 +1,5 @@
 // Handles Firebase username storage and shared progress counters
-// User progress and totals are synced and stored in Firebase
+// Progress stays on the device and only goes to Firebase if someone saves under a username
 const env = import.meta.env ?? {};
 const configured = Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBASE_APP_ID);
 const firebase = () => import('./firebase.js');

@@ -126,5 +126,5 @@ The `--prefix` flag names the skills `gstack-*` so they do not clash with built-
 
 ## Secrets
 
-Never commit keys, passwords or `.env` files. Firebase web configuration is public by
-design; service-account keys are not and must stay out of the repository.
+Never commit passwords, secret keys, or `.env.local`.
+`.env.example` only contains variable names. Firebase web config is public, but service-account keys must always stay private.
