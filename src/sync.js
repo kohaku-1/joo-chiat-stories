@@ -89,9 +89,75 @@ const pushRemote = (username, data) => cloud.save(username, { ...data, savedAt: 
 
 export const loadRemote = (username) => (cloud ? cloud.load(username) : Promise.resolve(null));
 
+// Each device adds its progress to the shared total once.
+// COUNTED_KEY prevents duplicates and retries failed updates.
+// Totals can decrease when someone removes their interest.
+const COUNTED_KEY = 'jcs-counted';
+let counted = read(COUNTED_KEY, {});
+
+function contributions({ stamps, badges, interested, vouchers }) {
+  const names = ['visitors'];
+  for (const id in stamps) names.push(`stamp.${id}`);
+  for (const id in badges) names.push(`checkin.${id}`);
+  for (const id in interested) if (interested[id]) names.push(`interest.${id}`);
+  for (const [id, v] of Object.entries(vouchers)) {
+    names.push(`voucher-claimed.${id}`);
+    if (v.usedAt) names.push(`voucher-used.${id}`);
+  }
+  return names;
+}
+
+function setCounted(name, on) {
+  counted = { ...counted };
+  if (on) counted[name] = true;
+  else delete counted[name];
+  write(COUNTED_KEY, counted);
+}
+
+// Loaded username progress was already counted on its original device.
+const adopt = (remote) => remote && contributions(merge(remote, {})).forEach((n) => setCounted(n, true));
+
+let counting = false;
+let again = false;
+export async function countUp() {
+  if (!cloud) return;
+  if (counting) {
+    again = true;
+    return;
+  }
+  counting = true;
+  do {
+    again = false;
+    counted = read(COUNTED_KEY, counted);
+    const want = new Set(contributions(localSnapshot()));
+    const changes = [
+      ...[...want].filter((n) => !counted[n]).map((n) => [n, 1]),
+      ...Object.keys(counted).filter((n) => n.startsWith('interest.') && !want.has(n)).map((n) => [n, -1]),
+    ];
+    for (const [name, by] of changes) {
+      try {
+        await cloud.bump(name, by);
+        setCounted(name, by > 0);
+      } catch {
+        /* offline or refused: retried on the next change */
+      }
+    }
+  } while (again);
+  counting = false;
+}
+
+// Sync shared totals and save changes to Firebase when a username is set.
+export async function loadCounters() {
+  if (!cloud) return null;
+  const totals = await cloud.counters();
+  return { totals, mine: read(COUNTED_KEY, counted) };
+}
+
 // Save this device's progress under a (new or own) username.
 export async function saveAs(username) {
-  const data = merge(await loadRemote(username), localSnapshot());
+  const remote = await loadRemote(username);
+  adopt(remote);
+  const data = merge(remote, localSnapshot());
   await pushRemote(username, data);
   write(USER_KEY, username);
   applyLocal(data);
@@ -102,6 +168,7 @@ export async function saveAs(username) {
 export async function loadInto(username) {
   const remote = await loadRemote(username);
   if (!remote) return null;
+  adopt(remote);
   const data = merge(remote, localSnapshot());
   write(USER_KEY, username);
   applyLocal(data);
@@ -109,9 +176,11 @@ export async function loadInto(username) {
   return data;
 }
 
-// After any local change, push it up if the visitor chose a username.
+// After any local change, update the shared totals and push the save up if the
+// visitor chose a username.
 let timer = 0;
 export function syncSoon() {
+  countUp();
   const user = getUsername();
   if (!user || !cloudEnabled()) return;
   clearTimeout(timer);

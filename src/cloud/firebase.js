@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore/lite';
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, increment } from 'firebase/firestore/lite';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -33,4 +33,14 @@ export async function load(username) {
 export async function save(username, data) {
   await signedIn();
   await setDoc(progress(username), data);
+}
+
+export async function bump(name, by) {
+  await signedIn();
+  await setDoc(doc(db, 'counters', name), { n: increment(by) }, { merge: true });
+}
+
+export async function counters() {
+  const snap = await getDocs(collection(db, 'counters'));
+  return Object.fromEntries(snap.docs.map((d) => [d.id, d.data().n]));
 }
