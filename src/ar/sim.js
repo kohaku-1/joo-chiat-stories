@@ -4,9 +4,16 @@
 // taped to the wall behind. A hand-held phone camera sways around the chosen
 // card (?card=table|wall); drag to orbit, scroll to move closer or further.
 //
-// 'sim' reports ground truth (like 8th Wall: world-locked, gravity up).
+// 'sim' reports ground truth like 8th Wall with SLAM: world-locked, gravity
+// up, metric (metres, the floor at y = 0).
 // 'sim-mindar' feeds the canvas to MindAR instead, so detection is tested end
 // to end; its tracker also has truth() for comparing against ground truth.
+//
+// Test switches (query string, before the hash):
+//   ?card=table|wall|none  which card the phone looks at; none: no card in
+//                          the room at all, to test placement without a card
+//   ?fail=camera           the camera is refused when the Lens starts
+//   ?fail=tracker          the tracker cannot load (createTracker rejects)
 import * as THREE from 'three';
 import { TARGET } from '../world/units.js';
 import { coverProjection, emptyState, phoneFocal } from './tracker.js';
@@ -101,7 +108,7 @@ function woodTexture() {
   return t;
 }
 
-function buildRoom(print, anisotropy) {
+function buildRoom(print, anisotropy, withCards = true) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#cfc6b6');
   const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
@@ -130,7 +137,7 @@ function buildRoom(print, anisotropy) {
   const paper = std('#f4f1ea', { roughness: 0.9 });
   const ink = new THREE.MeshStandardMaterial({ map: print, roughness: 0.7 });
   const tape = new THREE.MeshStandardMaterial({ color: '#f2ebc9', roughness: 0.5, transparent: true, opacity: 0.7 });
-  for (const [name, pose] of Object.entries(CARDS)) {
+  for (const [name, pose] of Object.entries(withCards ? CARDS : {})) {
     const g = new THREE.Group();
     g.matrixAutoUpdate = false;
     g.matrix.copy(pose);
@@ -156,32 +163,56 @@ function buildRoom(print, anisotropy) {
   return scene;
 }
 
+const TARGET_NAME = 'koon-seng-facade';
+const CAMERA_BLOCKED = 'Camera access is blocked. Allow the camera for this site in your browser settings, then try again.';
+const TRACKER_FAILED = 'The tracking data could not load. Check the connection and reload.';
+
 export async function createSimTracker({ container, onStatus = () => {}, detect = false }) {
-  const cardName = new URLSearchParams(location.search).get('card') === 'wall' ? 'wall' : 'table';
+  const query = new URLSearchParams(location.search);
+  const cardParam = query.get('card');
+  const cardName = cardParam === 'wall' ? 'wall' : cardParam === 'none' ? 'none' : 'table';
+  const fail = query.get('fail');
+  const t0 = performance.now();
+  const dbg = { engine: detect ? 'sim-mindar' : 'sim', phase: 'loading', card: cardName, fail: fail || null, camera: 'idle', feed: null, error: null, found: 0, lost: 0 };
   let lastState = '';
-  const status = (state) => {
-    if (detect || state === lastState) return; // MindAR reports its own status
+  const status = (state, message) => {
+    if (detect || (state === lastState && !message)) return; // MindAR reports its own status
     lastState = state;
-    onStatus({ state, engine: 'sim' });
+    onStatus({ state, message, engine: 'sim' });
   };
   status('loading');
 
+  if (fail === 'tracker') {
+    // Like MindAR failing to fetch its .mind file: nothing opens, createTracker rejects.
+    onStatus({ state: 'error', message: TRACKER_FAILED, engine: detect ? 'mindar' : 'sim' });
+    throw new Error(TRACKER_FAILED);
+  }
+
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#111';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#111;visibility:hidden';
   container.prepend(canvas);
   // preserveDrawingBuffer: MindAR reads this canvas from its own loop, after
   // the frame that drew it.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   const print = await new THREE.TextureLoader().loadAsync(TARGET.printUrl);
-  const scene = buildRoom(print, renderer.capabilities.getMaxAnisotropy());
+  const scene = buildRoom(print, renderer.capabilities.getMaxAnisotropy(), cardName !== 'none');
   const cam = new THREE.PerspectiveCamera(60, 1, 0.01, 30);
 
+  // Ground truth in metres (like 8th Wall with its origin set so the floor is y = 0).
   const truth = emptyState();
   truth.up = new THREE.Vector3(0, 1, 0);
-  const aim = new THREE.Vector3().setFromMatrixPosition(CARDS[cardName]);
-  const look = { ...HOME[cardName] };
+  truth.metric = true;
+  truth.groundY = 0;
+  truth.targetName = null;
+  const cards = cardName === 'none' ? [] : Object.values(CARDS);
+  const aim = cardName === 'none' ? new THREE.Vector3(0.1, TABLE_Y, 0) : new THREE.Vector3().setFromMatrixPosition(CARDS[cardName]);
+  const look = { ...HOME[cardName === 'wall' ? 'wall' : 'table'] };
+  const cardScale = new THREE.Matrix4().makeScale(CARD_W, CARD_W, CARD_W);
+  // Tracker-unit truth for sim-mindar's truth() (the same as before: 1 unit = card width).
+  const unitTruth = emptyState();
+  unitTruth.up = truth.up;
   let feed = [0, 0];
   let view = [1, 1];
   let running = false;
@@ -195,6 +226,7 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     const next = view[1] >= view[0] ? [720, 1280] : [1280, 720];
     if (next[0] === feed[0] && next[1] === feed[1]) return;
     feed = next;
+    dbg.feed = `${feed[0]}x${feed[1]}`;
     renderer.setSize(feed[0], feed[1], false);
     fitFeedCamera(cam, feed[0], feed[1]);
   }
@@ -209,7 +241,7 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     const ky = (feed[1] * s) / view[1];
     let best = null;
     let bestD = Infinity;
-    for (const pose of Object.values(CARDS)) {
+    for (const pose of cards) {
       centre.setFromMatrixPosition(pose);
       normal.setFromMatrixColumn(pose, 2);
       if (normal.dot(cam.position) - normal.dot(centre) <= 0) continue;
@@ -234,15 +266,23 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     placeCamera(cam, aim, simTime, look);
     renderer.render(scene, cam);
     const card = cardInView();
-    groundTruth(truth, cam.matrixWorld, card, feed[0], feed[1], view[0], view[1]);
+    groundTruth(unitTruth, cam.matrixWorld, card, feed[0], feed[1], view[0], view[1]);
+    coverProjection(truth.projection, phoneFocal(feed[0], feed[1]), feed[0], feed[1], view[0], view[1], 0.05, 300);
+    truth.camera.copy(cam.matrixWorld);
     const t = truth.target;
     if (card) {
+      t.matrix.multiplyMatrices(card, cardScale);
+      unitTruth.target.visible = true;
+      if (!t.visible) dbg.found++;
       t.visible = true;
       t.everSeen = true;
       t.lastSeenAt = now;
+      truth.targetName = TARGET_NAME;
       status('tracking');
     } else {
+      if (t.visible) dbg.lost++;
       t.visible = false;
+      unitTruth.target.visible = false;
       status(t.everSeen ? 'lost' : 'searching');
     }
   }
@@ -267,16 +307,29 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
   window.addEventListener('pointerup', onUp);
   container.addEventListener('wheel', onWheel, { passive: true });
 
+  dbg.phase = 'ready';
+  dbg.loadMs = Math.round(performance.now() - t0);
   const api = {
     engine: 'sim',
     worldTracking: true,
     paused: false, // dev: freeze the virtual camera
     async start() {
+      if (fail === 'camera') {
+        dbg.camera = 'failed: denied';
+        dbg.error = CAMERA_BLOCKED;
+        dbg.phase = 'failed';
+        onStatus({ state: 'error', message: CAMERA_BLOCKED, engine: detect ? 'mindar' : 'sim' });
+        throw Object.assign(new Error(CAMERA_BLOCKED), { name: 'NotAllowedError' });
+      }
       running = true;
+      canvas.style.visibility = '';
+      dbg.camera = 'live';
+      dbg.phase = 'live';
       status(truth.target.visible ? 'tracking' : 'searching');
     },
     stop() {
       running = false;
+      dbg.phase = 'stopped';
     },
     dispose() {
       running = false;
@@ -296,6 +349,9 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     frame() {
       step();
       return truth;
+    },
+    get debug() {
+      return { ms: Math.round(performance.now() - t0), ...dbg };
     },
   };
   status('needs-permission');
@@ -333,6 +389,9 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
       step();
       return mind.frame();
     },
-    truth: () => truth,
+    truth: () => unitTruth,
+    get debug() {
+      return { ...(mind.debug || {}), sim: api.debug };
+    },
   };
 }

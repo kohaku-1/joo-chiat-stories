@@ -1236,10 +1236,11 @@ function graniteTexture() {
 }
 
 // Batu lesong: granite mortar and pestle, with chillies and shallots for rempah.
-export function mortarPestle() {
-  const root = assemble('mortarPestle', (add) => {
+// pestle: false leaves the pestle out, for someone pounding with their own.
+export function mortarPestle({ pestle = true } = {}) {
+  const root = assemble(pestle ? 'mortarPestle' : 'mortarPestle|bare', (add) => {
     add('granite', lathe([[0, 0], [0.12, 0], [0.15, 0.04], [0.155, 0.1], [0.14, 0.135], [0.11, 0.135], [0.08, 0.09], [0, 0.07]], { seg: 14 }));
-    add('granite', rod([0.02, 0.08, 0.01], [0.12, 0.25, 0.06], 0.026, { seg: 8 }));
+    if (pestle) add('granite', rod([0.02, 0.08, 0.01], [0.12, 0.25, 0.06], 0.026, { seg: 8 }));
     for (let i = 0; i < 3; i++) add('#D33A2A', rod([0.2 + i * 0.03, 0.012, -0.05 + i * 0.03], [0.24 + i * 0.03, 0.012, 0.04 + i * 0.02], 0.011, { seg: 5 }));
     for (let i = 0; i < 2; i++) add('#9C4A6E', ball(0.022, { at: [-0.2 - i * 0.05, 0.02, 0.05], scale: [1, 0.9, 1] }));
   }, { granite: toon('#ffffff', { map: graniteTexture() }) });
