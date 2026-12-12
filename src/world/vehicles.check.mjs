@@ -83,6 +83,84 @@ const r = Math.hypot(bike.footL.position.y - c.y, bike.footL.position.z - c.z);
 assert.ok(Math.abs(r - 0.17) < 1e-6, 'pedal stays on the crank circle');
 assert.ok(bike.footL.position.x > 0 && bike.footR.position.x < 0);
 
+// Riders, as the street seats them (street.js 'ride'): over 6 s at riding
+// speed, the ball of each foot stays on its pedal or footrest, a passenger's
+// soles rest on the vehicle's floor and a puller's feet stay out of the road.
+{
+  const { createPerson, surfaceSamples } = await import('./people.js');
+  const RIDES = [
+    ['bicycle', () => V.bicycle(), 3.2, [['local1990s', 'riderSlot', 'pedal']]],
+    ['bicycle 1930s', () => V.bicycle(), 2.6, [['babaLokchuan1930s', 'riderSlot', 'pedal']]],
+    ['trishaw', () => V.trishaw(), 1.9, [['trishawRider1960s', 'riderSlot', 'pedal'], ['nyonya1960s', 'seatSlot', 'sit', { seat: 0 }]]],
+    ['rickshaw', () => V.rickshaw(), 1.3, [['rickshawPuller1930s', 'pullerSlot', 'pull'], ['baba1930s', 'seatSlot', 'sit', { seat: 0 }]]],
+    ['motorbike', () => V.motorbike(), 5, [['uncle1980s', 'riderSlot', 'pedal']]],
+    ['ebike', () => V.ebike(), 4.2, [['deliveryRider2020s', 'riderSlot', 'pedal']]],
+    ['pushcart', () => V.pushcart(), 0.8, [['hawker1960s', 'pusherSlot', 'push']]],
+  ];
+  const v = new THREE.Vector3();
+  const q = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const worst = [];
+  for (const [name, make, speed, riders] of RIDES) {
+    const veh = make();
+    const scene = new THREE.Group();
+    scene.add(veh.root);
+    const people = riders.map(([preset, slot, action, opts]) => {
+      const p = createPerson(preset, { seed: 3 });
+      veh[slot].add(p.root);
+      p.setAction(action, { gripL: veh.gripL, gripR: veh.gripR, footL: veh.footL, footR: veh.footR, floor: veh.footrest, ...(opts || {}) });
+      return { p, action, soles: ['thighL', 'thighR'].map((s) => p.root.getObjectByName(s).getObjectByName('foot').children.find((o) => o.isMesh)) };
+    });
+    let pedalGap = 0;
+    let floorLo = Infinity;
+    let floorHi = -Infinity;
+    let groundLo = Infinity;
+    const dt = 1 / 60;
+    for (let i = 0; i < 360; i++) {
+      veh.root.position.z += speed * dt;
+      veh.update(dt, i * dt, speed);
+      for (const r of people) r.p.update(dt, i * dt, speed);
+      if (i < 60 || i % 3) continue;
+      scene.updateMatrixWorld(true);
+      for (const r of people) {
+        r.soles.forEach((sole, k) => {
+          const pts = surfaceSamples(sole.geometry, 0.008);
+          const at = (j) => v.fromArray(pts, j * 3).applyMatrix4(sole.matrixWorld);
+          const count = pts.length / 3;
+          if (r.action === 'pedal') {
+            // The pedal's top face (or the footrest's): the nearest sole point to it.
+            (k ? veh.footR : veh.footL).getWorldPosition(q);
+            q.y += 0.015;
+            let d = Infinity;
+            for (let j = 0; j < count; j++) d = Math.min(d, at(j).distanceTo(q));
+            pedalGap = Math.max(pedalGap, d);
+          } else if (r.action === 'sit' && veh.footrest) {
+            // Height of the soles above the floor's (sloping) plane.
+            veh.footrest.getWorldPosition(q);
+            const pitch = veh.footrest.userData.pitch || 0;
+            n.set(0, Math.cos(pitch), Math.sin(pitch)).transformDirection(veh.root.matrixWorld);
+            let lo = Infinity;
+            for (let j = 0; j < count; j++) lo = Math.min(lo, at(j).sub(q).dot(n));
+            floorLo = Math.min(floorLo, lo);
+            floorHi = Math.max(floorHi, lo);
+          } else {
+            for (let j = 0; j < count; j++) groundLo = Math.min(groundLo, at(j).y);
+          }
+        });
+      }
+    }
+    const parts = [];
+    if (pedalGap) parts.push(`feet within ${(pedalGap * 100).toFixed(1)} cm of the pedals`);
+    if (floorLo < Infinity) parts.push(`passenger's soles ${(floorLo * 100).toFixed(1)}..${(floorHi * 100).toFixed(1)} cm off the floor`);
+    if (groundLo < Infinity) parts.push(`walker's soles down to ${(groundLo * 100).toFixed(1)} cm`);
+    worst.push(`${name}: ${parts.join(', ')}`);
+    assert.ok(pedalGap < 0.015, `${name}: a foot ${(pedalGap * 100).toFixed(1)} cm off its pedal`);
+    if (floorLo < Infinity) assert.ok(floorLo > -0.01 && floorHi < 0.02, `${name}: passenger's soles ${(floorLo * 100).toFixed(1)}..${(floorHi * 100).toFixed(1)} cm off the floor`);
+    if (groundLo < Infinity) assert.ok(groundLo > -0.01, `${name}: a sole ${(-groundLo * 100).toFixed(1)} cm into the road`);
+  }
+  report.push(...worst);
+}
+
 // Shared geometry: a second car of the same era reuses the first one's.
 const g1 = [];
 V.car({ era: '1980s', seed: 0 }).root.traverse((o) => o.isMesh && g1.push(o.geometry));

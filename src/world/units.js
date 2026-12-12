@@ -57,3 +57,22 @@ TARGET.height = TARGET.top - TARGET.bottom; // 4.7 m
 TARGET.centerY = (TARGET.top + TARGET.bottom) / 2; // 5.6
 
 export const EYE_H = 1.6;
+
+// The printed Lens card (#/print): the photo comes out about 26 cm wide on A4.
+// Trackers without metric scale (MindAR) assume this size.
+export const PRINT_W = 0.26;
+
+// Where the Heritage Lens puts the viewer in the life-size street (street x, z):
+// in the road a step off the far kerb, facing the Koon Seng row. That is clear
+// of every traffic and walking lane (cars at z 7.0, 8.2 and 9.4 are at most
+// about 1 m wide either side; people walk at 11.6 and 12.1), so nobody walks or
+// drives through the camera, and 10.75 m back the 8 m facade still fits a
+// portrait phone's view (about 63 degrees top to bottom). x = -2.8 faces the
+// left card house and keeps 2.8 m from the far pavement's lamp posts (x 0 and
+// -11.2) and trees (5.6, -16.8), which stand 0.4 m behind the viewer.
+export const LENS_VIEW = { x: -2.8, z: FAR_KERB_Z - 0.25 };
+// With world tracking and a card or facade on a wall, the viewer keeps their
+// real distance from it, within these (street z): off the near kerb, so not in
+// a front yard, and short of the far pavement, so not inside the far row.
+export const MIN_VIEW_Z = KERB_Z + 0.4;
+export const MAX_VIEW_Z = FAR_KERB_Z;

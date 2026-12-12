@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { createHouse, createPaintLayer } from '../world/house.js';
 import { createPerson } from '../world/people.js';
+import { createMarkings } from '../world/markings.js';
 import * as V from '../world/vehicles.js';
 import * as P from '../world/props.js';
 import { ERAS } from '../world/eras.js';
@@ -30,6 +31,10 @@ const PI = Math.PI;
 const F = FAR_FACADE_Z;
 const DOOR_X = (WINDOW_U[1] - 0.5) * HOUSE_W; // door and gate axis, relative to the house centre
 const GROW_S = 4; // seconds of the grow-in at t = 0..1
+// Walk grow-in timing (seconds into GROW_S): when each row starts to rise,
+// the stagger between houses in a row, how long one takes, how deep below the
+// ground they start (taller than the tallest roof), and when people start.
+const WALK_GROW = { near: 0.15, far: 0.75, stagger: 0.1, rise: 1.1, depth: 12.5, people: 2.3 };
 const FADE_S = 1.2; // era colour change
 const PAINT_KEYS = ['wallL', 'wallR', 'shutL', 'shutR'];
 
@@ -52,12 +57,22 @@ const STRIP = KERB_Z - 0.17; // 4.03, people standing at the kerb
 const INSIDE = -0.8; // a step inside the open front door
 const GATE_IN = YARD_D - 0.3; // just inside the gate
 const PARK_Z = KERB_Z + 0.85;
+const KERB_HD = 0.09; // the kerb stones are 0.18 deep, centred on the kerb line
+const PAVE_Y = 0.12; // pavement, kerb and door-step tops
+const ROAD_Y = 0.01;
+const YARD_Y = 0.008; // the yard's floor tiles (house.js)
+const VERGE_Y = 0.005;
+const CROSS_X = -5.6; // the zebra crossing: between gates on both sides of the road
+// Parked cars' length and width by era (V.car's L and W), so the paint keeps clear.
+const PARK_SIZE = { '1980s': [3.45, 1.52] };
 
 // Pick-only: raycasts hit it, the renderer and the outline pass skip it.
 const DOOR_PICK = new THREE.MeshBasicMaterial({ visible: false });
 
 const ROAD = { asphalt: '#5E5C61', worn: '#7A736C', laterite: '#B98A62' };
 const PAVE = { asphalt: '#D9D2C6', worn: '#CFC6B6', laterite: '#D8C3A0' };
+// Gate openings (house.js GATE_HW), for the grow-in sills and the crossing check.
+const GATE_HW = 0.79;
 const LAYOUT = {
   wall: { houses: [-2.8, 2.8], clipX: 8.4, zMax: FAR_KERB_Z },
   table: { houses: [-8.4, -2.8, 2.8, 8.4], clipX: 11.2, zMax: T_KERB + 1.6, farKerb: T_KERB },
@@ -166,14 +181,14 @@ const SCENES = {
     near: [
       { kind: 'ride', make: () => V.rickshaw(), lane: 'near', speed: 1.3, x: -7, riders: [{ preset: 'rickshawPuller1930s', slot: 'pullerSlot', action: 'pull' }, { preset: 'baba1930s', slot: 'seatSlot', action: 'sit', opts: { seat: 0 } }], fact: 'trishaw' },
       { kind: 'ride', make: () => V.bicycle(), lane: 'far', speed: 2.6, x: 4, riders: [{ preset: 'babaLokchuan1930s', slot: 'riderSlot', action: 'pedal' }] },
-      { kind: 'stand', preset: 'nyonyaElder1930s', at: gateway(-2.8), face: 0, action: 'pound', with: () => P.mortarPestle(), withAt: [0, 0.42], fact: 'rempah', house: -2.8, gate: true },
+      { kind: 'stand', preset: 'nyonyaElder1930s', at: gateway(-2.8), face: 0, action: 'pound', with: () => P.mortarPestle({ pestle: false }), withAt: [0, 0.42], fact: 'rempah', house: -2.8, gate: true },
       { kind: 'stand', preset: 'nyonyaElder1930s', at: gateway(2.8, -0.2), face: 0, action: 'fan', with: () => P.charcoalStove(), withAt: [0, 0.42], steam: true, fact: 'steam', house: 2.8, gate: true },
       { kind: 'walk', preset: 'nyonya1930s', lane: 'a', speed: 0.95, x: -3, from: 'door', house: -8.4 },
       { kind: 'walk', preset: 'babaLokchuan1930s', lane: 'b', speed: 1.1, x: 6 },
       { kind: 'walk', preset: 'kuehSeller', lane: 'a', speed: 0.9, x: 5, action: 'carry-pole', long: 0.95, extra: true },
     ],
     far: [
-      { kind: 'stand', preset: 'nyonyaElder1930s', at: gateway(8.4), face: 0, action: 'pound', with: () => P.mortarPestle(), withAt: [0, 0.42], fact: 'rempah', house: 8.4, seed: 3, gate: true },
+      { kind: 'stand', preset: 'nyonyaElder1930s', at: gateway(8.4), face: 0, action: 'pound', with: () => P.mortarPestle({ pestle: false }), withAt: [0, 0.42], fact: 'rempah', house: 8.4, seed: 3, gate: true },
       { kind: 'walk', preset: 'nyonya1930s', lane: 'b', speed: 0.95, x: 2 },
       { kind: 'walk', preset: 'baba1930s', lane: 'a', speed: 1.05, x: -7, extra: true },
       { kind: 'walk', preset: 'kuehSeller', lane: 'a', speed: 0.9, x: 4, action: 'carry-pole', long: 0.95 },
@@ -210,6 +225,18 @@ function spring(t) {
   return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z / Math.sqrt(1 - z * z)) * Math.sin(wd * t));
 }
 const expoOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(t)));
+// The 'enter' motion token, cubic-bezier(.22, 1, .36, 1), solved for x.
+function enterEase(t) {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  let u = t;
+  for (let i = 0; i < 6; i++) {
+    const x = 3 * 0.22 * u * (1 - u) ** 2 + 3 * 0.36 * u * u * (1 - u) + u ** 3 - t;
+    const d = 3 * 0.22 * (1 - u) * (1 - 3 * u) + 3 * 0.36 * u * (2 - 3 * u) + 3 * u * u;
+    u = Math.min(1, Math.max(0, u - x / (d || 1)));
+  }
+  return 3 * u * (1 - u) ** 2 + 3 * u * u * (1 - u) + u ** 3;
+}
 const angleTo = (from, to) => {
   let d = (to - from) % (2 * PI);
   if (d > PI) d -= 2 * PI;
@@ -314,8 +341,12 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   root.name = 'street';
 
   // Clipping: x in [-clipX, clipX] and z <= zMax, kept in world space by syncClip().
+  // Walk mode also cuts everything off at the ground (y >= -0.002), so houses
+  // can rise up out of it in the grow-in with nothing showing underneath, even
+  // over the camera feed.
   const localPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), clipX), new THREE.Plane(new THREE.Vector3(1, 0, 0), clipX)];
   if (Number.isFinite(L.zMax)) localPlanes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), L.zMax));
+  if (walk) localPlanes.push(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.002));
   const clipPlanes = localPlanes.map((p) => p.clone());
   const clipped = new Set();
   function clipTree(obj) {
@@ -330,6 +361,9 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
       }
     });
   }
+
+  const toWorldX = (side, x) => (side > 0 ? x : -x);
+  const toWorldZ = (side, z) => (side > 0 ? z : F - z);
 
   // ---- ground: rolls out from the facade line during the grow-in.
   const groundGroup = new THREE.Group();
@@ -362,14 +396,57 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
       plane(s > 0 ? 16.8 : -half, s > 0 ? half : -16.8, F - YARD_D, F + 8, groundMats.verge, 0.005);
     }
   }
-  const lines = new THREE.Group();
-  for (const off of [0.25, 0.4]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 0.08), toonUnique('#F2C14E', { outline: false }));
-    m.rotation.x = -PI / 2;
-    m.position.set(0, 0.02, KERB_Z + off);
-    lines.add(m);
+  // Gate sills: the pavement runs on through each gateway to the yard's
+  // edge, a step down onto the yard tiles (people step down onto them).
+  {
+    const sides = walk ? [1, -1] : [1];
+    const sill = new THREE.BoxGeometry(GATE_HW * 2, PAVE_Y, 0.16);
+    for (const side of sides) {
+      for (const cx of L.houses) {
+        const m = new THREE.Mesh(sill, groundMats.pave);
+        m.position.set(toWorldX(side, dx(cx)), PAVE_Y / 2, toWorldZ(side, YARD_D - 0.07));
+        groundGroup.add(m);
+      }
+    }
   }
-  groundGroup.add(lines);
+
+  // The surface people stand on, at a side-local point (x, z) of side `side`'s frame.
+  function surfaceAt(x, z) {
+    if (z >= KERB_Z + KERB_HD) {
+      if (z <= farKerb - KERB_HD || layout === 'wall') return ROAD_Y;
+      if (z <= farKerb + (walk ? PAVE_D : 1.8)) return PAVE_Y;
+      return walk ? VERGE_Y : 0;
+    }
+    if (z >= YARD_D - 0.15) return PAVE_Y;
+    // In a yard, on a door step or in the hall.
+    let cx = null;
+    for (const c of L.houses) if (Math.abs(x - c) <= HOUSE_W / 2) cx = c;
+    if (cx === null) return walk ? VERGE_Y : 0;
+    const u = x - dx(cx);
+    if (z < -0.2) return Math.abs(u) <= 0.95 ? PAVE_Y + 0.002 : YARD_Y;
+    if (z <= 0.4 && Math.abs(u) <= 0.9) return PAVE_Y;
+    return YARD_Y;
+  }
+
+  // ---- road markings, by era (they fade in with the ground in the grow-in).
+  const parkedIn = (id) => {
+    const sc = SCENES[id] || {};
+    const out = [];
+    for (const side of walk ? [1, -1] : [1]) {
+      for (const r of (side > 0 ? sc.near : sc.far) || []) {
+        if (r.kind !== 'park' || (r.house !== undefined && !L.houses.includes(r.house))) continue;
+        const v = PARK_SIZE[id] || [4.0, 1.7];
+        const hl = v[0] / 2 + 0.1;
+        const hw = v[1] / 2 + 0.1;
+        const wx = toWorldX(side, r.at[0]);
+        const wz = toWorldZ(side, r.at[1]);
+        out.push({ x0: wx - hl, x1: wx + hl, z0: wz - hw, z1: wz + hw });
+      }
+    }
+    return out;
+  };
+  const markings = createMarkings({ near: KERB_Z + KERB_HD, far: farKerb - KERB_HD, x0: -half, x1: half, crossX: CROSS_X, avoid: parkedIn });
+  groundGroup.add(markings.root);
 
   let base = null;
   if (layout === 'table') {
@@ -389,8 +466,6 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   const era0 = ERAS[eraIndex];
   const houses = [];
   let doorBoxGeo = null;
-  const toWorldX = (side, x) => (side > 0 ? x : -x);
-  const toWorldZ = (side, z) => (side > 0 ? z : F - z);
   function addHouse(side, cx, index) {
     const slot = { side, cx, index, doors: { value: 0, out: new Set(), in: new Set(), held: false, nextFree: 0, waiters: [], busy: false }, parts: [] };
     const group = new THREE.Group();
@@ -556,7 +631,8 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
           for (const rd of r.riders || []) {
             const p = makePerson(rd.preset, seed++, r.fact);
             v[rd.slot].add(p.root);
-            p.setAction(rd.action, { gripL: v.gripL, gripR: v.gripR, footL: v.footL, footR: v.footR, ...(rd.opts || {}) });
+            // floor: where a seated passenger's feet rest (vehicles.js footrest).
+            p.setAction(rd.action, { gripL: v.gripL, gripR: v.gripR, footL: v.footL, footR: v.footR, floor: v.footrest, ...(rd.opts || {}) });
             a.people.push(p);
           }
           if (r.steam && v.steamAnchor) {
@@ -610,6 +686,7 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
         a.rw *= T_SCALE;
       }
     }
+    for (const a of set.agents) if (!a.vehicle) for (const p of a.people) p.setGround(groundFor(a));
     clipTree(set.group);
     return set;
   }
@@ -618,7 +695,7 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
     const obj = r.make();
     const [x, z] = r.at;
     const node = new THREE.Group();
-    node.position.set(toWorldX(side, x), r.y || 0, toWorldZ(side, z));
+    node.position.set(toWorldX(side, x), r.y !== undefined ? r.y : r.kind === 'park' ? ROAD_Y : surfaceAt(x, z), toWorldZ(side, z));
     node.rotation.y = (r.kind === 'park' ? PI / 2 : r.rot || 0) + (side < 0 ? PI : 0);
     if (r.size) obj.root.scale.multiplyScalar(r.size);
     node.add(obj.root);
@@ -1088,8 +1165,18 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   }
 
   function placeNode(a) {
-    a.node.position.set(toWorldX(a.side, a.x), 0, toWorldZ(a.side, a.z));
+    a.node.position.set(toWorldX(a.side, a.x), surfaceAt(a.x, a.z), toWorldZ(a.side, a.z));
     a.node.rotation.y = a.heading + (a.side < 0 ? PI : 0);
+  }
+  // A person's feet find the pavement, kerb, steps and yard under them: the
+  // height of the surface at a point of their root frame, relative to the root.
+  function groundFor(a) {
+    return (x, z) => {
+      const s = a.node.scale.x;
+      const c = Math.cos(a.heading);
+      const sn = Math.sin(a.heading);
+      return (surfaceAt(a.x + s * (c * x + sn * z), a.z + s * (c * z - sn * x)) - a.node.position.y) / s;
+    };
   }
 
   // ---- props: pop in with a slight overshoot, staggered; out faster.
@@ -1203,7 +1290,8 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
     groundMats.pave.userData.next = new THREE.Color(PAVE[e.road] || PAVE.asphalt);
     groundMats.kerb.userData.next = groundMats.kerb.color.clone();
     groundMats.verge.userData.next = new THREE.Color(e.road === 'laterite' ? '#A9C27E' : '#B9C98F');
-    lines.visible = e.road === 'asphalt';
+    markings.setEra(e.id, { instant: !fadeOn });
+    clipTree(markings.root);
     if (paint) {
       PAINT_KEYS.forEach((k, i) => paintFrom[i].copy(paint.mesh.material.uniforms[k].value));
       paint.setEra(e, 1);
@@ -1212,11 +1300,13 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   }
 
   let eraIdx = eraIndex;
+  let fadeOn = false;
   function setEra(index, { instant = false } = {}) {
     if (index === eraIdx && !instant) return;
     eraIdx = index;
     const next = ERAS[index];
     const snap = instant ? null : snapshotColours();
+    fadeOn = !instant;
     applyLook(next);
     if (snap) startFade(snap);
     else {
@@ -1250,17 +1340,34 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
     leaving.splice(0).forEach(retire);
     if (current) retire(current);
     current = takeSet(era);
-    startSet(current, 'enter', 1.7);
-    // In the grow-in, props pop between 1.6 and 2.6 s and people follow.
+    startSet(current, 'enter', walk ? WALK_GROW.people : 1.7);
+    // In the grow-in, props pop between 1.6 and 2.6 s and people follow
+    // (walk: once the houses are up, at 2.3 s).
     refreshLists();
     for (const h of houses) {
       h.doors.out.clear();
       h.doors.in.clear();
     }
   }
+  // Walk: rows of houses rise out of the ground (the side the viewer faces
+  // first, each row from the middle outwards); the paint fades in on the road;
+  // then people step out and vehicles arrive (restartGrow).
+  const growOrder = walk ? houses.map((h, i) => i).sort((i, j) => houses[j].side - houses[i].side || Math.abs(houses[i].cx) - Math.abs(houses[j].cx)) : [];
+  const growRank = new Map(growOrder.map((h, k) => [houses[h], houses[h].side > 0 ? k : k - houses.filter((x) => x.side > 0).length]));
   function applyGrow() {
     const s = growT * GROW_S;
-    if (walk) return;
+    if (walk) {
+      markings.opacity = THREE.MathUtils.smoothstep(s, 0.1, 0.9);
+      for (const h of houses) {
+        const start = (h.side > 0 ? WALK_GROW.near : WALK_GROW.far) + growRank.get(h) * WALK_GROW.stagger;
+        // Rigid, so nothing flattens or z-fights; the ground plane hides
+        // what is still below it.
+        const k = enterEase((s - start) / WALK_GROW.rise);
+        h.group.position.y = -(1 - k) * WALK_GROW.depth;
+        h.group.visible = k > 0;
+      }
+      return;
+    }
     groundGroup.scale.z = Math.max(0.001, expoOut(s / 1.1));
     if (layout === 'wall') {
       const flood = expoOut((s - 0.15) / 1.8);
@@ -1284,6 +1391,7 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
   function update(dt, t) {
     clock += dt;
     stepFade(dt);
+    markings.update(dt);
     stepDoors(dt);
     // 1950s-60s: dusk falls towards the end of the era; lanterns glow.
     const st = current ? clock - current.t0 : 0;
@@ -1296,8 +1404,9 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
         if (a.state === 'gone' || !a.node.visible) continue;
         placeNode(a);
         const speed = a.speedNow || 0;
-        for (const p of a.people) p.update(dt, t, speed);
+        // The vehicle first, so riders' feet find this frame's pedals.
         a.vehicle?.update?.(dt, t, speed);
+        for (const p of a.people) p.update(dt, t, speed);
         a.extras?.forEach((x) => x.update?.(dt, t));
       }
       stepProps(set, dt, t, set !== current);
@@ -1497,6 +1606,16 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
     debugAgents() {
       return [current, ...leaving].filter(Boolean).flatMap((s) => s.agents.filter((a) => a.state === 'run' && a.node.visible).map((a) => ({ x: a.x, z: a.z, side: a.side, lane: a.leg?.t === 'lane' ? a.leg.lane : null, road: a.road, rl: a.rl, kind: a.role.kind, node: a.node, fact: a.people[0]?.root.userData.fact || a.role.fact })));
     },
+    // For checks: the road paint of an era, as world xz boxes ({ kind, colour,
+    // x0, x1, z0, z1 }), and the live era's props ({ kind, node }).
+    debugMarkings(id) {
+      return markings.plan(id);
+    },
+    debugProps() {
+      return (current?.props || []).map((pr) => ({ kind: pr.r.kind, node: pr.node }));
+    },
+    // For checks: the gate openings (world x ranges) on each side of the road.
+    gates: houses.map((h) => ({ side: h.side, x0: toWorldX(h.side, dx(h.cx)) - GATE_HW, x1: toWorldX(h.side, dx(h.cx)) + GATE_HW })),
     dispose() {
       for (const s of [current, ...leaving, ...cache.values()]) if (s) disposeSet(s);
       for (const h of houses) for (const part of h.parts) part.dispose();
@@ -1507,6 +1626,7 @@ export function createStreet({ layout = 'walk', eraIndex = 0, quality = 'high' }
       }
       for (const h of houses) for (const part of h.parts) part.root.traverse((o) => o.userData.fadeMat?.dispose());
       paint?.dispose();
+      markings.dispose();
       Object.values(groundMats).forEach((m) => m.dispose());
       base?.geometry.dispose();
       base?.material.dispose();

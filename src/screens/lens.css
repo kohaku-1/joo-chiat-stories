@@ -46,7 +46,8 @@ html:lang(ta) .lens-v2 .lens-top:has(.lens-top-actions > :nth-child(2)) .lens-ti
 @keyframes vf-breathe { from { opacity: 0.6; } to { opacity: 1; } }
 .lens-finder p { max-width: 30ch; margin: 0; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 .lens-finder .btn { pointer-events: auto; min-height: 44px; }
-.lens-finder-go { background: var(--gold); color: #23191d; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+/* Quiet countdown: the street comes anyway after a few seconds. */
+.lens-finder p.lens-finder-soon { margin-top: -8px; font-size: 0.8125rem; font-weight: 500; opacity: 0.85; }
 .lens-finder-walk { background: rgba(20, 14, 16, 0.6); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); }
 
 /* Intro */
@@ -55,9 +56,6 @@ html:lang(ta) .lens-v2 .lens-top:has(.lens-top-actions > :nth-child(2)) .lens-ti
 .lens-intro-target { width: min(100%, 300px); margin-top: -56px; border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
 .lens-intro-target img { border-radius: 12px; border: 4px solid var(--paper); }
 .lens-intro-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
-.lens-error { padding-top: 24px; }
-.lens-error .lens-error-note { color: var(--muted); font-size: 0.875rem; margin-top: -6px; }
-.lens-error .link { justify-self: center; }
 
 /* One-line hints (placement, how to tap, lost target) */
 .lens-pill {
@@ -69,12 +67,39 @@ html:lang(ta) .lens-v2 .lens-top:has(.lens-top-actions > :nth-child(2)) .lens-ti
   animation: pill-in 320ms var(--ease-enter) both;
 }
 @keyframes pill-in { from { opacity: 0; transform: translateY(-6px); } }
-/* The street holds its last pose for 1.5 s after losing the target; only then ask. */
-.lens-pill-lost { animation-delay: 1.5s; }
-/* A toast (stamp, reward) sits where the pill sits; the pill steps down below it. */
-.lens-pill { transition: top 260ms var(--ease-ui); }
-.lens-pill-low { top: max(calc(env(safe-area-inset-top, 0px) + 140px), calc(var(--lens-top-h, 0px) + 46px), calc(var(--lens-toast-b, 0px) + 10px)); }
+/* A toast (stamp, reward) sits where the pill sits; the pill steps down below it.
+   Only that step is eased: a pill placed under a note that mounts with it must
+   not slide in from behind the note (the note's height is measured in the same
+   commit, after the pill's first style). */
+.lens-pill-low { transition: top 260ms var(--ease-ui); top: max(calc(env(safe-area-inset-top, 0px) + 140px), calc(var(--lens-top-h, 0px) + 46px), calc(var(--lens-toast-b, 0px) + 10px)); }
 .lens-pill-center { top: 50%; transform: translateY(-50%); z-index: 61; }
+/* A note (street shown without the card) sits under the header; hints step down below it. */
+.lens-pill-note { top: max(calc(env(safe-area-inset-top, 0px) + 140px), calc(var(--lens-note-b, 0px) + 10px)); }
+
+/* Note: why the street stands without the card or the camera. Small, dismissible. */
+.lens-note {
+  position: absolute; top: max(calc(env(safe-area-inset-top, 0px) + 76px), calc(var(--lens-top-h, 0px) - 18px)); left: 16px; right: 16px; z-index: 10; margin: 0 auto;
+  max-width: 400px; display: flex; gap: 4px; align-items: flex-start; padding: 10px 4px 10px 14px; border-radius: 16px; color: #fff;
+  background: rgba(22, 15, 18, 0.7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.18);
+  animation: pill-in 320ms var(--ease-enter) both;
+}
+.lens-note > div { flex: 1; min-width: 0; display: grid; gap: 6px; justify-items: start; }
+.lens-note p { margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
+.lens-note small { font-size: 0.75rem; opacity: 0.85; line-height: 1.35; }
+.lens-note-retry {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -4px 0 -6px; padding: 0 14px; border-radius: 99px; border: 0;
+  background: var(--gold); color: #23191d; font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer;
+}
+.lens-note .icon-btn.small { flex: none; width: 44px; height: 44px; margin: -8px 0 -8px; border: 0; background: transparent; color: #fff; }
+
+/* ?debug readout (developer tool): readable in a phone screenshot, never takes taps.
+   It sits below the header, the note and the hints (and under them if they grow),
+   and above the era bar. */
+.lens-debug {
+  position: absolute; left: 6px; top: max(196px, calc(var(--lens-note-b, 0px) + 56px)); z-index: 8; margin: 0; max-width: calc(100% - 12px); max-height: calc(100% - 196px - 130px - var(--safe-b, 0px));
+  overflow: hidden; padding: 6px 8px; border-radius: 8px; pointer-events: none; white-space: pre-wrap; word-break: break-all;
+  font: 500 10px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #b8ffb0; background: rgba(0, 0, 0, 0.62);
+}
 
 /* Fact card */
 .lens-fact {
@@ -111,7 +136,7 @@ html:lang(ta) .lens-v2 .lens-top:has(.lens-top-actions > :nth-child(2)) .lens-ti
 .lens-v2.is-inside .walk-stick { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lens-fact, .lens-pill, .lens-finder-frame i { animation: none; }
-  .lens-pill-lost { animation: pill-in 1ms linear 1.5s both; }
+  .lens-fact, .lens-pill, .lens-note, .lens-finder-frame i { animation: none; }
+  .lens-pill-low { transition: none; }
   .lens-v2 .toast, .lens-v2 .toast:has(.toast-action) { animation: none; }
 }

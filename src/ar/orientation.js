@@ -49,3 +49,41 @@ export function watchUp() {
   window.addEventListener('deviceorientation', onOrientation);
   return handle;
 }
+
+// The rear camera's orientation from deviceorientation angles (deg), as a
+// quaternion in a gravity-aligned world: y up, and at alpha = 0 an upright
+// portrait phone looks down -z. Same maths as three.js's old
+// DeviceOrientationControls: Rz(alpha) Rx(beta) Ry(-gamma) in YXZ order, then
+// turned to look out of the back of the phone and by the screen angle.
+const _euler = new THREE.Euler();
+const _q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // -90 deg about x
+const _qs = new THREE.Quaternion();
+const _zee = new THREE.Vector3(0, 0, 1);
+export function cameraFromOrientation(alpha, beta, gamma, screenAngle, out = new THREE.Quaternion()) {
+  _euler.set(beta * DEG, alpha * DEG, -gamma * DEG, 'YXZ');
+  out.setFromEuler(_euler);
+  out.multiply(_q1);
+  return out.multiply(_qs.setFromAxisAngle(_zee, -screenAngle * DEG));
+}
+
+// Live camera orientation from the gyroscope (fused deviceorientation).
+// handle.has stays false until the first reading (desktops never send one);
+// handle.quaternion is lightly smoothed (sensor noise is about 0.1 deg). No
+// allocation per event.
+export function watchOrientation() {
+  const reading = new THREE.Quaternion();
+  const handle = { has: false, quaternion: new THREE.Quaternion(), events: 0, stop };
+  function onOrientation(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    cameraFromOrientation(e.alpha, e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0, reading);
+    handle.events++;
+    if (handle.has) handle.quaternion.slerp(reading, 0.5);
+    else handle.quaternion.copy(reading);
+    handle.has = true;
+  }
+  function stop() {
+    window.removeEventListener('deviceorientation', onOrientation);
+  }
+  window.addEventListener('deviceorientation', onOrientation);
+  return handle;
+}

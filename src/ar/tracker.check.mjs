@@ -1,7 +1,7 @@
 // Pure maths behind the trackers. Run: node src/ar/tracker.check.mjs
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { coverProjection, phoneFocal } from './tracker.js';
+import { coverProjection, emptyState, makeDebug, motionFlows, phoneFocal, slowLink, withTimeout } from './tracker.js';
 import { mindarToTarget } from './mindar.js';
 import { CARD_W, CARDS, fitFeedCamera, groundTruth, placeCamera } from './sim.js';
 import { upFromOrientation } from './orientation.js';
@@ -166,6 +166,67 @@ function overlayPx(projection, view, point, vw, vh) {
   check(0, -90, 90, [0, 1, 0], 'landscape, home button right');
   check(0, 90, 270, [0, 1, 0], 'landscape, home button left');
   check(-90, 0, 180, [0, 1, 0], 'upside-down portrait');
+}
+
+// 5. Contract additions: every state carries metric, groundY and targetName.
+{
+  const st = emptyState();
+  assert.equal(st.metric, false);
+  assert.equal(st.groundY, null);
+  assert.equal(st.targetName, null);
+}
+
+// 6. Debug snapshot: a plain object, nulls dropped, fractions rounded, live counters.
+{
+  const dbg = makeDebug('mindar');
+  dbg.d.found = 2;
+  dbg.d.feed = '720x1280';
+  const snap = dbg.snapshot({ fps: 12.345678, why: null, rotated: false });
+  assert.equal(snap.engine, 'mindar');
+  assert.equal(snap.found, 2);
+  assert.equal(snap.fps, 12.346);
+  assert.equal(snap.rotated, false);
+  assert.ok(!('why' in snap) && !('error' in snap), 'nulls dropped');
+  assert.ok(Number.isInteger(snap.ms) && snap.ms >= 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap, 'plain JSON');
+}
+
+// 7. 'auto' skips 8th Wall on slow links (navigator.connection, Android Chrome).
+{
+  assert.equal(slowLink(null), false, 'no Network Information API (iOS): try 8th Wall');
+  assert.equal(slowLink({ effectiveType: '4g' }), false);
+  assert.equal(slowLink({ effectiveType: '3g' }), true);
+  assert.equal(slowLink({ effectiveType: '2g' }), true);
+  assert.equal(slowLink({ effectiveType: 'slow-2g' }), true);
+  assert.equal(slowLink({ effectiveType: '4g', saveData: true }), true);
+}
+
+// 8. withTimeout settles both ways and never hangs.
+{
+  assert.equal(await withTimeout(Promise.resolve(7), 50, 'x'), 7);
+  await assert.rejects(withTimeout(new Promise(() => {}), 20, 'slow'), (err) => err.code === 'timeout' && err.message === 'slow');
+  await assert.rejects(withTimeout(Promise.reject(new Error('boom')), 50, 'x'), /boom/);
+}
+
+// 9. motionFlows: a real devicemotion reading counts as permission; an empty
+// one (desktop Chrome sends nulls) or silence does not, and listeners go away.
+{
+  const fakeWindow = () => {
+    const ls = new Set();
+    return { ls, addEventListener: (t, f) => t === 'devicemotion' && ls.add(f), removeEventListener: (t, f) => ls.delete(f), fire: (e) => [...ls].forEach((f) => f(e)) };
+  };
+  const w1 = fakeWindow();
+  const p1 = motionFlows(200, w1);
+  w1.fire({ rotationRate: { alpha: null }, accelerationIncludingGravity: { x: null } });
+  w1.fire({ rotationRate: { alpha: 0.4 }, accelerationIncludingGravity: { x: 0.1 } });
+  assert.equal(await p1, true);
+  assert.equal(w1.ls.size, 0, 'listener removed');
+  const w2 = fakeWindow();
+  const p2 = motionFlows(30, w2);
+  w2.fire({ rotationRate: null, accelerationIncludingGravity: null });
+  assert.equal(await p2, false);
+  assert.equal(w2.ls.size, 0, 'listener removed after the timeout');
+  assert.equal(await motionFlows(10, null), false, 'no window (Node)');
 }
 
 console.log('tracker.check: all good');

@@ -468,6 +468,9 @@ function dims(spec) {
     fore: H * (child ? 0.135 : 0.14),
     handR: 0.04 * ws * (child ? 1.1 : 1),
     footL: 0.115 * ws,
+    // The ankle's height above the ground with the foot flat: the sole (the
+    // bottom of the foot ellipsoid) is 0.006 w below the ankle-height plane.
+    sole: ankleH + 0.006 * ws,
     eyeY: 0.8 * Rh + (child ? -0.02 : 0.045) * Rh,
   };
 }
@@ -555,7 +558,8 @@ const PROPS = {
   pestle: () => [['#8C8780', lathe([[0, -0.2], [0.022, -0.19], [0.026, -0.12], [0.02, 0.0], [0, 0.01]], 7)]],
   spatula: () => [['#7A5A3A', cyl(0.009, 0.009, 0.3, 5, { at: [0, 0.12, 0] })], ['#B9BBBD', rbox(0.08, 0.008, 0.07, 0.003, { at: [0, -0.04, 0.0] })]],
   fan: () => [['#C9A86A', sphere(1, 10, 6, { scale: [0.12, 0.01, 0.13], at: [0, 0, 0.13] })], ['#8A6A45', cyl(0.008, 0.008, 0.14, 5, { rot: [PI / 2, 0, 0], at: [0, 0, 0.02] })]],
-  newspaper: () => [['news', rbox(0.38, 0.27, 0.01, 0.004, { rot: [-0.25, 0, 0] })]],
+  // One page of an open newspaper, from the fold (x = 0) out to x = NEWS.w.
+  page: () => [['news', xf(new THREE.BoxGeometry(0.19, 0.27, 0.005), { at: [0.095, 0, 0] })]],
   phone: () => [['#2B2A30', rbox(0.072, 0.145, 0.012, 0.005)]],
   camera: () => [['#2B2A30', rbox(0.13, 0.08, 0.06, 0.012)], ['#5A5A62', cyl(0.025, 0.028, 0.05, 10, { rot: [PI / 2, 0, 0], at: [0.02, 0, 0.05] })]],
   tingkat: () => [
@@ -587,6 +591,7 @@ export function prop(name) {
 }
 
 function makeProp(name) {
+  if (name === 'newspaper') return makeNewspaper();
   const parts = cached(`prop:${name}`, () => {
     const out = new Map();
     for (const [c, ...gs] of PROPS[name]()) out.set(c, gs.length > 1 ? merge(gs) : gs[0]);
@@ -598,6 +603,27 @@ function makeProp(name) {
     const mat = c === 'news' ? toon('#FFFFFF', { map: newsTex() }) : toon(c);
     g.add(new THREE.Mesh(geo, mat));
   }
+  return g;
+}
+
+// An open broadsheet: two pages in a shallow V that opens towards the reader,
+// and a third leaf that only shows while a page is being turned over.
+// Frame: fold along y, the reader on the -z side.
+const NEWS = { w: 0.19, open: 0.12 };
+function makeNewspaper() {
+  const g = new THREE.Group();
+  g.name = 'newspaper';
+  const pageL = makeProp('page');
+  pageL.rotation.y = NEWS.open;
+  const pageR = makeProp('page');
+  pageR.rotation.y = PI - NEWS.open;
+  const leaf = makeProp('page');
+  leaf.name = 'leaf';
+  leaf.visible = false;
+  // A hair towards the reader, so it never shares a plane with the pages.
+  leaf.position.z = -0.006;
+  g.add(pageL, pageR, leaf);
+  for (const pg of g.children) pg.userData.tool = true;
   return g;
 }
 
@@ -786,6 +812,25 @@ function chestProfile(kind, D, fem) {
   }
   out.push([0, T + 0.012]);
   return { pts: out, at };
+}
+
+// How far out from the body the arms hang (radians at the shoulder), so the
+// elbows, forearms and hands clear the widest part of the torso and the
+// pelvis beside them instead of sinking into the clothes.
+function armClearance(D, prof) {
+  const w = D.ws;
+  const top = -0.4 * D.waist; // the pelvis top, in the chest frame
+  const width = (y) => {
+    let r = y >= prof.pts[0][1] ? prof.at(y) : 0;
+    if (y <= top && y >= -0.15 * w - D.spineY - D.waist) r = Math.max(r, 0.145 * w);
+    return r;
+  };
+  let abd = 0.1;
+  for (const [drop, r] of [[D.upper * 0.7, 0.043 * w], [D.upper, 0.038 * w], [D.upper + D.fore * 0.5, 0.034 * w], [D.upper + D.fore, D.handR * 0.9]]) {
+    const need = width(D.shY - drop) + r + 0.006 - D.shX;
+    if (need > 0) abd = Math.max(abd, Math.asin(Math.min(0.9, need / drop)));
+  }
+  return abd;
 }
 
 // ---------------------------------------------------------------------------
@@ -1139,7 +1184,9 @@ export function createPerson(specOrPresetName, { seed = 0 } = {}) {
   for (const name of spec.props || []) {
     if (name === 'basket' || name === 'tingkat') {
       const p = makeProp(name);
-      p.position.set(0, -D.handR * 0.9, 0.02);
+      // The basket's handle passes through the fist (its arc tops out 7 cm
+      // above the basket's origin), clear of the wrist.
+      p.position.set(0, -D.handR * 0.9 - (name === 'basket' ? 0.07 : 0), 0.02);
       arms[0].hand.add(p);
       p.userData.carried = true;
       carried.push(p);
@@ -1182,11 +1229,13 @@ export function createPerson(specOrPresetName, { seed = 0 } = {}) {
     tools: new Map(),
     skirtTop,
     skirtLow,
-    carrying: false,
+    carrying: carried.some((o) => o.parent === arms[0].hand),
     carried,
     umbrella,
     lastDt: 0,
     footW: [D.hipX + 0.015, D.hipX + 0.015],
+    ground: null,
+    armAbd: armClearance(D, prof),
   };
 
   function tool(name, parent) {
@@ -1212,6 +1261,8 @@ export function createPerson(specOrPresetName, { seed = 0 } = {}) {
     c.fade = c.prev ? 0 : 1;
     for (const o of c.tools.values()) o.removeFromParent();
     for (const o of c.carried) o.visible = FREE_HANDS.has(name);
+    // A basket or tingkat in the left hand: that arm holds it out from the hip.
+    c.carrying = FREE_HANDS.has(name) && c.carried.some((o) => o.parent === arms[0].hand);
     // A rider's root is the saddle; the vehicle casts the shadow.
     shadow.visible = name !== 'pedal';
     ACTIONS[name].enter?.(c, tool, opts);
@@ -1256,12 +1307,18 @@ export function createPerson(specOrPresetName, { seed = 0 } = {}) {
     root,
     height: D.H,
     spec,
+    dims: D,
     get action() {
       return c.action;
     },
     setAction,
     update,
     attach,
+    // fn(x, z) -> height of the surface under the root-frame point (x, z),
+    // relative to the root, so feet stand on kerbs, steps and yards. null: flat.
+    setGround(fn) {
+      c.ground = fn || null;
+    },
     setPedalAngle(a) {
       c.crank = a;
       c.crankSet = true;
@@ -1312,6 +1369,7 @@ function applyPose(c, P) {
 // hips) while it is on the ground. It is capped by the leg's reach; a sarong
 // shortens it (Nyonyas take small steps in a sarong).
 const GP = { duty: 0, cycle: 0, contact: 0, run: false }; // reused, no per-frame allocation
+const GF = [new Float64Array(5), new Float64Array(5)]; // foot targets: x, y, z, pitch, ground
 function gaitParams(c, speed, kind) {
   const { D } = c;
   const run = kind === 'run';
@@ -1342,10 +1400,51 @@ function hipsMatrix(c, P, out) {
   return out.compose(ik.p.set(P[HX], c.D.hipY + P[HY], P[HZ]), ik.q, ik.one);
 }
 
+// The walking surface under a whole foot whose ankle is at (x, z), relative
+// to the root (0 on flat ground, 0.12 on a kerb the person stands beside):
+// the highest of heel, middle and toes, so a foot by a kerb stands on it
+// rather than in it. The street supplies the sampler (setGround); without
+// one it is flat.
+function gFoot(c, x, z) {
+  if (!c.ground) return 0;
+  const { D } = c;
+  const m = z + 0.045 * D.ws; // the middle of the sole
+  return Math.max(c.ground(x, m - 0.95 * D.footL), c.ground(x, m), c.ground(x, m + 0.95 * D.footL));
+}
+// The foot mesh is an ellipsoid (radii 0.047 w, 0.04 w, footL, centred
+// 0.034 w above the ankle plane and 0.045 w forward). Pitched by p (toes up
+// positive), its lowest point is FR.y below the ankle and FR.z ahead of it,
+// and FR.s is how far along the sole that point is from the one a flat foot
+// stands on (toes positive). A foot rolls over its heel and toes like a
+// wheel: the contact point moves on by FR.s over the ground, so nothing slips
+// or digs in.
+const FR = { y: 0, z: 0, s: 0 };
+function footRoll(c, p) {
+  const { D } = c;
+  const a = D.footL;
+  const b = 0.04 * D.ws;
+  const cy = -D.ankleH + 0.034 * D.ws;
+  const cz = 0.045 * D.ws;
+  const sp = Math.sin(p);
+  const cp = Math.cos(p);
+  const R = Math.sqrt(b * b * cp * cp + a * a * sp * sp);
+  FR.y = R - (cy * cp + cz * sp);
+  FR.z = -cy * sp + cz * cp + (sp * cp * (b * b - a * a)) / R;
+  // Arc length from the bottom of the ellipse to the contact point (Simpson).
+  const phi = Math.atan2(-a * sp, b * cp);
+  const f = (t) => Math.sqrt(a * a * Math.cos(t) ** 2 + b * b * Math.sin(t) ** 2);
+  let sum = f(0) + f(phi);
+  for (let i = 1; i < 6; i++) sum += (i % 2 ? 4 : 2) * f((phi * i) / 6);
+  FR.s = (sum * phi) / 18;
+  return FR;
+}
+
 // Place one ankle at (x, y, z) in the root frame with the foot pitched
 // (toes up = positive) and yawed. Knee points along the foot's yaw.
-function legTo(c, P, side, x, y, z, pitch = 0, yaw = 0) {
+// y is above the surface under (x, z) unless abs is set (pedals, a swinging foot).
+function legTo(c, P, side, x, y, z, pitch = 0, yaw = 0, abs = false) {
   const { D } = c;
+  if (!abs) y += gFoot(c, x, z);
   const mH = hipsMatrix(c, P, ik.mA);
   ik.inv.copy(mH).invert();
   tgt.set(x, y, z).applyMatrix4(ik.inv);
@@ -1417,57 +1516,87 @@ function gait(c, P, speed, kind, at, t, opts) {
   P[NY] = -P[HRY] - P[CY];
   P[DX] = 0;
   P[DY] = 0;
+  // Feet first, then the hips drop to the lower foot's surface (a step
+  // down off a kerb), then the legs are solved.
+  // The toes-down pitch the stance ends on and the swing starts from.
+  const pEnd = -Math.asin(clamp((0.05 * D.hs * amp * (g.run ? 1.6 : 1)) / D.footL, 0, 0.9));
+  const z0 = 0.02 * D.hs;
   for (let side = 0; side < 2; side++) {
-    const sg = side ? -1 : 1;
     const q = (ph + side * 0.5) % 1; // 0 = this foot's heel strike
-    let z;
-    let y = D.ankleH;
+    const x = (side ? -1 : 1) * c.footW[side];
+    let z; // where the ankle would be with the foot flat
+    let y = 0; // lift of the foot's lowest point off the ground
     let pitch = 0;
+    let gy;
     if (q < g.duty) {
-      // Stance: planted, moves back at exactly the root speed.
+      // Stance: the contact point is planted and moves back at exactly the
+      // root speed; the foot rolls onto it from the heel and off it over
+      // the toes.
       const u = q / g.duty;
       z = L / 2 - u * L;
       if (u < 0.12) pitch = 0.22 * amp * (1 - smooth(u / 0.12));
-      if (u > 0.68) {
-        const r = smooth((u - 0.68) / 0.32) * 0.05 * D.hs * amp * (g.run ? 1.6 : 1);
-        y += r;
-        pitch = -Math.asin(clamp(r / D.footL, 0, 0.9));
-      }
+      if (u > 0.68) pitch = pEnd * smooth((u - 0.68) / 0.32);
+      // Planted: the ground under it stays put while the root moves on.
+      gy = gFoot(c, x, z + z0);
     } else {
       // Swing: forward with a lift that peaks early, toes down then up.
       const u = (q - g.duty) / (1 - g.duty);
       z = -L / 2 + L * smooth(u);
+      // From the surface it left to the one it lands on (both in today's
+      // root frame: the root keeps moving while the foot is in the air).
+      const left = (1 - g.duty) * g.cycle * amp;
+      const g0 = gFoot(c, x, -L / 2 - u * left + z0);
+      const g1 = gFoot(c, x, L / 2 + (1 - u) * left + z0);
+      gy = mix(g0, g1, smooth(u));
       if (g.run) {
         // Running: the heel folds up behind towards the seat, then the
         // foot reaches forward for the next landing.
         z -= 0.28 * D.legL * amp * Math.sin(PI * u) * (1 - u);
         y += 0.42 * D.legL * amp * Math.sin(PI * Math.pow(u, 0.65));
-      } else y += lift * Math.sin(PI * Math.pow(u, 0.75)) + 0.05 * D.hs * amp * (1 - smooth(u / 0.3));
-      pitch = mix(-0.5 * amp, 0.22 * amp, smooth(u));
+      } else y += lift * Math.sin(PI * Math.pow(u, 0.75));
+      pitch = mix(pEnd, 0.22 * amp, smooth(u));
     }
-    legTo(c, P, side, sg * c.footW[side], y, z + 0.02 * D.hs, pitch, sg * 0.06);
+    // Ankle from the contact point: the lowest point of the pitched foot sits
+    // where a flat foot's would, y above the ground.
+    footRoll(c, pitch);
+    const F = GF[side];
+    F[0] = x;
+    F[1] = gy + y + FR.y;
+    F[2] = z + z0 + 0.045 * D.ws + FR.s - FR.z;
+    F[3] = pitch;
+    F[4] = gy;
+  }
+  P[HY] += Math.min(GF[0][4], GF[1][4]);
+  for (let side = 0; side < 2; side++) {
+    const F = GF[side];
+    // Never into the surface under the foot (a kerb edge mid-swing).
+    footRoll(c, F[3]);
+    const y = Math.max(F[1], gFoot(c, F[0], F[2]) + FR.y);
+    legTo(c, P, side, F[0], y, F[2], F[3], (side ? -1 : 1) * 0.06, true);
   }
   // Arms swing opposite to the legs with the elbows slightly bent.
   const armAmp = (g.run ? 0.55 : c.sarong ? 0.25 : 0.38) * amp;
   for (let side = 0; side < 2; side++) {
     const f = (side ? 1 : -1) * armAmp * c1;
-    arm(P, side, f, 0.1, (g.run ? 1.35 : 0.22) + Math.max(0, f) * 0.6, 0);
+    arm(P, side, f, c.armAbd + (g.run ? 0.06 : 0), (g.run ? 1.35 : 0.22) + Math.max(0, f) * 0.6, 0);
   }
 }
 
 // Feet planted on the ground at the given spread and stagger.
 function stand(c, P, spread = 1, zL = 0, zR = 0, yawOut = 0.12) {
   const { D } = c;
-  legTo(c, P, 0, (D.hipX + 0.02) * spread, D.ankleH, zL, 0, yawOut);
-  legTo(c, P, 1, -(D.hipX + 0.02) * spread, D.ankleH, zR, 0, -yawOut);
+  const x = (D.hipX + 0.02) * spread;
+  P[HY] += Math.min(gFoot(c, x, zL), gFoot(c, -x, zR));
+  legTo(c, P, 0, x, D.sole, zL, 0, yawOut);
+  legTo(c, P, 1, -x, D.sole, zR, 0, -yawOut);
 }
 
 // Feet for a low seat or a squat. In a sarong the knees stay together.
 function crouchFeet(c, P, wide, z, yaw) {
   const x = c.D.hipX + (c.sarong ? 0.005 : c.skirtTop ? Math.min(wide, 0.035) : wide);
   const y = c.sarong ? 0.05 : yaw;
-  legTo(c, P, 0, x, c.D.ankleH, z, 0, y);
-  legTo(c, P, 1, -x, c.D.ankleH, z, 0, -y);
+  legTo(c, P, 0, x, c.D.sole, z, 0, y);
+  legTo(c, P, 1, -x, c.D.sole, z, 0, -y);
 }
 
 // Slow organic sway (sum of sines, phase per person).
@@ -1500,9 +1629,11 @@ function evalAction(c, act, opts, at, P, t, speed) {
   if (c.umbrella?.visible) handTo(c, P, 1, c.umbrella.position.x, c.umbrella.position.y + 0.06, c.umbrella.position.z, true, 0.5);
 }
 
-function relaxedArms(P, t, p, amt = 1) {
-  arm(P, 0, 0.04 + 0.03 * wob(t * 0.4, p + 1) * amt, 0.1, 0.22);
-  arm(P, 1, 0.04 + 0.03 * wob(t * 0.4, p + 3) * amt, 0.1, 0.22);
+function relaxedArms(c, P, t, p, amt = 1) {
+  // A basket or tingkat held clear of the leg and skirt, as when walking.
+  if (c.carrying) arm(P, 0, 0.12, 0.3, 0.5);
+  else arm(P, 0, 0.04 + 0.03 * wob(t * 0.4, p + 1) * amt, c.armAbd, 0.22);
+  arm(P, 1, 0.04 + 0.03 * wob(t * 0.4, p + 3) * amt, c.armAbd, 0.22);
 }
 
 // World-space Object3D target -> root frame, for vehicle slots.
@@ -1516,18 +1647,16 @@ const ACTIONS = {
     eval(c, P, at, t) {
       idleTorso(c, P, t);
       stand(c, P);
-      relaxedArms(P, t, c.idlePhase);
+      relaxedArms(c, P, t, c.idlePhase);
     },
   },
   walk: {
     gait: 'walk',
     eval(c, P, at, t, speed, o) {
       gait(c, P, speed, 'walk', at, t, o);
-      // Something carried in the left hand: elbow bent, less swing.
-      if (c.carrying) arm(P, 0, 0.12, 0.12, 0.5);
-    },
-    enter(c) {
-      c.carrying = c.arms[0].hand.children.some((o) => o.userData.carried);
+      // Something carried in the left hand: elbow bent, less swing, held out
+      // from the hip so the basket clears the swinging leg and skirt.
+      if (c.carrying) arm(P, 0, 0.12, 0.3, 0.5);
     },
   },
   run: {
@@ -1540,7 +1669,7 @@ const ACTIONS = {
     eval(c, P, at, t) {
       idleTorso(c, P, t, 0.6);
       stand(c, P);
-      relaxedArms(P, t, c.idlePhase);
+      relaxedArms(c, P, t, c.idlePhase);
       const k = smooth(at / 0.4);
       // Hand up beside the head, swinging side to side from the elbow.
       arm(P, 1, 0.5 * k, (0.75 + 0.22 * Math.sin(at * 9)) * k, 2.0 * k, 0);
@@ -1556,8 +1685,8 @@ const ACTIONS = {
       stand(c, P);
       const g1 = wob(t * 1.6, p + 5);
       const g2 = wob(t * 1.3, p + 9);
-      arm(P, 0, 0.35 + 0.15 * g1, 0.12, 1.25 + 0.25 * g2);
-      arm(P, 1, 0.4 + 0.2 * g2, 0.1, 1.15 + 0.3 * g1);
+      arm(P, 0, 0.35 + 0.15 * g1, c.armAbd + 0.02, 1.25 + 0.25 * g2);
+      arm(P, 1, 0.4 + 0.2 * g2, c.armAbd, 1.15 + 0.3 * g1);
       P[ARM[0] + 5] = -0.3;
       P[ARM[1] + 5] = 0.3;
       P[NX] = 0.06 * Math.max(0, Math.sin(t * 2.3 + p));
@@ -1573,8 +1702,21 @@ const ACTIONS = {
       P[SX] = 0.08;
       idleSeated(c, P, t);
       const knee = 0.06 + D.thigh;
-      legTo(c, P, 0, D.hipX + 0.03, D.ankleH, knee, 0, 0.12);
-      legTo(c, P, 1, -D.hipX - 0.03, D.ankleH, knee, 0, -0.12);
+      // A passenger's feet rest on the vehicle's floor (o.floor), below the seat.
+      let fy = D.sole;
+      let fz = knee;
+      let pitch = 0;
+      if (o.floor) {
+        slotTo(c, o.floor, tmpA);
+        // Feet a little back from the knee (shins slope back), on the floor,
+        // which may slope (toes down for a negative pitch): its height under
+        // the middle of the sole, then the sole's thickness square to it.
+        fz = Math.min(knee - 0.06, tmpA.z + 0.12);
+        pitch = o.floor.userData.pitch || 0;
+        fy = tmpA.y + (fz + 0.045 * D.ws - tmpA.z) * Math.tan(pitch) + D.sole / Math.cos(pitch);
+      }
+      legTo(c, P, 0, D.hipX + 0.03, fy, fz, pitch, 0.12, Boolean(o.floor));
+      legTo(c, P, 1, -D.hipX - 0.03, fy, fz, pitch, -0.12, Boolean(o.floor));
       const ky = D.hipY + P[HY] - D.hipJ + 0.06;
       handTo(c, P, 0, D.hipX + 0.02, ky, D.thigh * 0.85, false, 0.6);
       handTo(c, P, 1, -D.hipX - 0.02, ky, D.thigh * 0.85, false, 0.6);
@@ -1589,23 +1731,36 @@ const ACTIONS = {
       P[HY] = sitHY(c, o.seat ?? 0.45 * D.hs);
       P[HZ] = -0.02;
       P[SX] = 0.06;
-      P[NX] = 0.22;
+      P[NX] = 0.2;
       P[NY] = 0.05 * wob(t * 0.4, c.idlePhase);
       const knee = 0.06 + D.thigh;
-      legTo(c, P, 0, D.hipX + 0.03, D.ankleH, knee, 0, 0.12);
-      legTo(c, P, 1, -D.hipX - 0.03, D.ankleH, knee, 0, -0.12);
-      const y = readY(c, P);
-      // Page turn every ~7 s: the right hand crosses over and back.
-      const k = pageTurn(at);
-      handTo(c, P, 0, 0.17 * D.ws, y, 0.33 * D.hs, false, 0.5);
-      handTo(c, P, 1, mix(-0.17, 0.08, k) * D.ws, y + 0.03 * k, 0.33 * D.hs + 0.03 * k, false, 0.5);
+      legTo(c, P, 0, D.hipX + 0.03, D.sole, knee, 0, 0.12);
+      legTo(c, P, 1, -D.hipX - 0.03, D.sole, knee, 0, -0.12);
+      // Both hands hold the outer edges from the reader's side; the right hand
+      // turns a page over every 7 s (see readTurn).
+      const T = readTurn(at);
+      newsMatrix(c, P, t, T.push, NM);
+      newsGrip(NEWS.open, false, tmpA).applyMatrix4(NM);
+      handTo(c, P, 0, tmpA.x, tmpA.y, tmpA.z, false, 0.55);
+      newsGrip(PI - NEWS.open, true, tmpA);
+      if (T.follow > 0) {
+        newsGrip(T.handPhi, true, tmpV, true);
+        tmpA.lerp(tmpV, T.follow);
+      }
+      tmpA.applyMatrix4(NM);
+      // Turning, the elbow rises out to the side so the forearm comes in over
+      // the page rather than across the chest.
+      handTo(c, P, 1, tmpA.x, tmpA.y, tmpA.z, false, mix(0.55, 1.4, T.follow));
     },
     props(c, t) {
       const n = c.tools.get('newspaper');
       if (!n) return;
-      const { D } = c;
-      n.position.set(0, readY(c) + 0.02, 0.35 * D.hs);
-      n.rotation.set(0, 0, 0.02 * Math.sin(t * 0.7));
+      const T = readTurn(c.at);
+      newsMatrix(c, null, t, T.push, n.matrix);
+      n.matrix.decompose(n.position, n.quaternion, n.scale);
+      const leaf = n.children[2];
+      leaf.visible = T.leaf;
+      leaf.rotation.y = T.phi;
     },
   },
   pound: {
@@ -1620,13 +1775,13 @@ const ACTIONS = {
       P[CX] = 0.12;
       P[NX] = 0.15;
       crouchFeet(c, P, 0.12, 0.26 * D.hs, 0.3);
-      const y = pestleY(c, at);
+      const y = pestleY(c, at, o);
       handTo(c, P, 0, 0.035, y, 0.42 * D.hs, false, 0.8);
       handTo(c, P, 1, -0.035, y + 0.05, 0.42 * D.hs, false, 0.8);
     },
     props(c) {
       const p = c.tools.get('pestle');
-      if (p) p.position.set(0, pestleY(c, c.at) + 0.06, 0.42 * c.D.hs);
+      if (p) p.position.set(0, pestleY(c, c.at, c.opts) + 0.06, 0.42 * c.D.hs);
     },
   },
   stir: {
@@ -1640,8 +1795,9 @@ const ACTIONS = {
       P[NX] = 0.25;
       stand(c, P, 1.2, 0.03, -0.04);
       const a = at * 4.2;
-      handTo(c, P, 1, -0.08 + 0.07 * Math.cos(a), 0.96 * D.hs + 0.03 * Math.sin(a * 2), 0.4 * D.hs + 0.06 * Math.sin(a), false, 0.5);
-      handTo(c, P, 0, 0.26 * D.ws, 0.94 * D.hs, 0.36 * D.hs, false, 0.5);
+      // Elbows out, clear of the waist.
+      handTo(c, P, 1, -0.08 + 0.07 * Math.cos(a), 0.96 * D.hs + 0.03 * Math.sin(a * 2), 0.4 * D.hs + 0.06 * Math.sin(a), false, 0.9);
+      handTo(c, P, 0, 0.26 * D.ws, 0.94 * D.hs, 0.36 * D.hs, false, 0.9);
     },
     props(c) {
       const s = c.tools.get('spatula');
@@ -1670,7 +1826,8 @@ const ACTIONS = {
       const ky = D.hipY + P[HY] + 0.06;
       handTo(c, P, 0, D.hipX + 0.04, ky, 0.25 * D.hs, false, 0.6);
       const f = Math.sin(at * 13);
-      handTo(c, P, 1, -0.12 * D.ws + 0.07 * f, 0.42 * D.hs, 0.42 * D.hs, false, 0.6);
+      // Fanning out past the right knee, towards the stove's mouth.
+      handTo(c, P, 1, -0.2 * D.ws + 0.07 * f, 0.44 * D.hs, 0.44 * D.hs, false, 0.6);
       P[ARM[1] + 5] = 0.5 * f;
     },
   },
@@ -1685,12 +1842,37 @@ const ACTIONS = {
       P[CX] = 0.08;
       P[NX] = -0.45;
       if (!c.crankSet) c.crank = (c.crank + (speed / 0.34 / 2.2) * (c.lastDt || 0)) % TAU;
+      // The ball of each foot stays on its pedal. The toes point down as the
+      // pedal goes down and back (ankling), which lifts the ankle; if a pedal
+      // is still out of reach the hips rock down on the saddle, as real
+      // riders do, by up to 6 cm.
+      for (let side = 0; side < 2; side++) {
+        const pedal = side ? o.footR : o.footL;
+        if (pedal) slotTo(c, pedal, tmpA).y += 0.015; // the pedal's top face
+        else crankPedal(c, P, side, tmpA).y -= D.ankleH;
+        PB[side].copy(tmpA);
+      }
+      for (let side = 0; side < 2; side++) {
+        // How far round the stroke, from the other pedal: 1 at the bottom, 0 at the top.
+        const low = clamp((PB[1 - side].y - PB[side].y) / 0.68 + 0.5);
+        const pitch = -mix(0.05, 0.6, smooth(low));
+        ankleFromBall(c, PB[side], pitch, PF[side]);
+        PF[side][3] = pitch;
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        let need = 0;
+        for (let side = 0; side < 2; side++) {
+          hipJoint(c, P, side, tmpV);
+          const d = tmpV.distanceTo(tmpA.set(PF[side][0], PF[side][1], PF[side][2]));
+          need = Math.max(need, d - 0.97 * D.legL);
+        }
+        if (need <= 0) break;
+        P[HY] -= Math.min(need * 1.05, 0.06 - (0.1 * D.ws - D.hipY - P[HY]));
+      }
       for (let side = 0; side < 2; side++) {
         const sg = side ? -1 : 1;
-        const pedal = side ? o.footR : o.footL;
-        if (pedal) slotTo(c, pedal, tmpA).add(tmpV.set(0, D.ankleH, -0.05));
-        else crankPedal(c, P, side, tmpA);
-        legTo(c, P, side, tmpA.x, tmpA.y, tmpA.z, -0.1, sg * 0.04);
+        const F = PF[side];
+        legTo(c, P, side, F[0], F[1], F[2], F[3], sg * 0.04, true);
         const grip = side ? o.gripR : o.gripL;
         if (grip) slotTo(c, grip, tmpA);
         else tmpA.set(sg * 0.26 * D.ws, 0.0 + D.T * 0.15, 0.45 * D.hs);
@@ -1796,8 +1978,8 @@ const ACTIONS = {
       P[HX] = 0.04 * D.ws * (0.5 + 0.5 * k);
       P[HY] = -0.02 * D.hs;
       P[NX] = 0.2;
-      legTo(c, P, 0, D.hipX + 0.04, D.ankleH, 0.0, 0, 0.2);
-      legTo(c, P, 1, mix(-D.hipX - 0.03, -0.02, k), D.ankleH + 0.28 * D.hs * k, mix(0, 0.16 * D.hs, k), 0.2 * k, mix(-0.1, -1.1, k));
+      legTo(c, P, 0, D.hipX + 0.04, D.sole, 0.0, 0, 0.2);
+      legTo(c, P, 1, mix(-D.hipX - 0.03, -0.02, k), D.sole + 0.28 * D.hs * k, mix(0, 0.2 * D.hs, k), 0.2 * k, mix(-0.1, -1.1, k));
       arm(P, 0, 0.2, 0.55 + 0.1 * k, 0.5);
       arm(P, 1, 0.1, 0.55 + 0.15 * k, 0.4);
     },
@@ -1806,10 +1988,11 @@ const ACTIONS = {
       if (!s) return;
       const { D } = c;
       const u = (c.at % 0.9) / 0.9;
-      // Leaves the foot at u = 0.5, peaks, and lands back on it at u = 1.5.
+      // Leaves the foot at u = 0.5, peaks about chest high out in front of
+      // the face, and lands back on it at u = 1.5.
       const v = (u + 0.5) % 1;
       const y0 = D.ankleH + 0.3 * D.hs;
-      s.position.set(-0.03, y0 + 4 * 0.9 * D.hs * v * (1 - v), 0.18 * D.hs);
+      s.position.set(-0.03, y0 + 4 * 0.62 * D.hs * v * (1 - v), 0.3 * D.hs);
       s.rotation.set(0, 0, 0);
     },
   },
@@ -1829,7 +2012,7 @@ const ACTIONS = {
       const u = (at % 1.3) / 1.3;
       const toss = Math.sin(PI * clamp(u / 0.25)) * 0.12;
       const grab = Math.sin(PI * clamp((u - 0.35) / 0.35));
-      handTo(c, P, 1, -0.05, 0.28 * D.hs + toss - 0.18 * D.hs * grab, 0.3 * D.hs, false, 0.6);
+      handTo(c, P, 1, -0.1, 0.28 * D.hs + toss - 0.18 * D.hs * grab, 0.3 * D.hs, false, 0.6);
       handTo(c, P, 0, D.hipX + 0.12, 0.42 * D.hs, 0.22 * D.hs, false, 0.6);
       P[NX] = 0.1 + 0.25 * (1 - grab);
     },
@@ -1839,7 +2022,10 @@ const ACTIONS = {
       const { D } = c;
       const u = (c.at % 1.3) / 1.3;
       const v = clamp(u / 0.85);
-      s.position.set(-0.05, 0.3 * D.hs + Math.sin(PI * v) * 0.38 * D.hs, 0.3 * D.hs);
+      // Up out of the palm and back into it, arcing out in front of the
+      // hand, which dips to the stones on the ground meanwhile.
+      // At rest it sits on the fingers, in front of the hand.
+      s.position.set(-0.1, 0.28 * D.hs + 0.01 + Math.sin(PI * v) * 0.38 * D.hs, (0.3 + 0.1 * Math.sin(PI * v)) * D.hs + 0.045);
     },
   },
   'clap-tok': {
@@ -1875,20 +2061,20 @@ const ACTIONS = {
       P[HX] = sx * 0.06;
       stand(c, P, 1.35, 0.06, -0.08);
       broomPoint(c, sx, 0.88, tmpA);
-      handTo(c, P, 0, tmpA.x, tmpA.y, tmpA.z, false, 0.5);
+      handTo(c, P, 0, tmpA.x, tmpA.y, tmpA.z, false, 0.9);
       broomPoint(c, sx, 0.55, tmpA);
-      handTo(c, P, 1, tmpA.x, tmpA.y, tmpA.z, false, 0.5);
+      handTo(c, P, 1, tmpA.x, tmpA.y, tmpA.z, false, 0.6);
     },
     props(c) {
       const b = c.tools.get('broom');
       if (!b) return;
       const sx = 0.28 * Math.sin(c.at * 2.2);
-      const { D } = c;
-      b.position.set(sx, 0.0, 0.62 * D.hs);
-      broomPoint(c, sx, 1.0, tmpA);
-      const dx = tmpA.x - sx;
-      const dy = tmpA.y;
-      const dz = tmpA.z - 0.62 * D.hs;
+      broomPoint(c, sx, 0, b.position);
+      broomPoint(c, sx, 1, tmpA);
+      b.scale.setScalar(kidScale(c.D));
+      const dx = tmpA.x - b.position.x;
+      const dy = tmpA.y - b.position.y;
+      const dz = tmpA.z - b.position.z;
       b.rotation.set(Math.atan2(dz, dy), 0, -Math.atan2(dx, Math.hypot(dy, dz)));
     },
   },
@@ -1934,24 +2120,96 @@ function crankPedal(c, P, side, out) {
   const k = R * Math.cos(c.crank) * (side ? 1 : -1);
   return out.set((side ? -1 : 1) * 0.12 * D.ws, cy + s + D.ankleH, cz + k - 0.05);
 }
+// Foot contact geometry: the sole is 0.006 w below the ankle-height plane
+// and the ball of the foot sits ballZ ahead of the ankle.
+const PF = [new Float64Array(4), new Float64Array(4)]; // pedal ankle targets: x, y, z, pitch
+const PB = [new THREE.Vector3(), new THREE.Vector3()]; // balls of the feet on the pedals
+function ankleFromBall(c, ball, pitch, out) {
+  const { D } = c;
+  const up = D.ankleH + 0.006 * D.ws;
+  const back = 0.045 * D.ws + 0.25 * D.footL;
+  // legTo turns the foot by -pitch about x; (0, up, -back) turns with it.
+  const a = -pitch;
+  out[0] = ball.x;
+  out[1] = ball.y + up * Math.cos(a) + back * Math.sin(a);
+  out[2] = ball.z + up * Math.sin(a) - back * Math.cos(a);
+  return out;
+}
+// The hip joint of one leg, in the root frame.
+function hipJoint(c, P, side, out) {
+  const { D } = c;
+  return out.set((side ? -1 : 1) * D.hipX, -D.hipJ, 0).applyMatrix4(hipsMatrix(c, P, ik.mB));
+}
 function idleSeated(c, P, t) {
   P[NY] = 0.25 * wob(t * 0.23, c.idlePhase + 4);
   P[NX] = 0.05 * wob(t * 0.31, c.idlePhase + 7);
   P[SZ] = 0.02 * wob(t * 0.4, c.idlePhase);
 }
 function readY(c, P) {
-  const hy = P ? P[HY] : sitHY(c, 0.45 * c.D.hs);
+  const hy = P ? P[HY] : sitHY(c, c.opts.seat ?? 0.45 * c.D.hs);
   return c.D.hipY + hy + c.D.waist + c.D.T * 0.55;
 }
-function pageTurn(at) {
+// The newspaper's frame in the root frame: held up at reading distance, top
+// tipped back towards the reader, swaying a little. For a page turn it goes
+// out to arm's length (push 0..1), so the page edge lifted towards the reader
+// and the hand turning it stay clear of the chest. A child holds a smaller one.
+const NM = new THREE.Matrix4();
+const _nq = new THREE.Quaternion();
+const _ne = new THREE.Euler();
+const _ns = new THREE.Vector3();
+function newsMatrix(c, P, t, push, out) {
+  const { D } = c;
+  const k = kidScale(D);
+  _nq.setFromEuler(_ne.set(-0.3, 0, 0.02 * Math.sin(t * 0.7)));
+  return out.compose(_p.set(0, readY(c, P) + 0.1 * D.hs, (0.4 + 0.1 * push) * D.hs), _nq, _ns.set(k, k, k));
+}
+// Where a hand holds a leaf at angle phi (rotation.y of a page running from
+// the fold along +x): pinching its outer edge, the palm just past the edge on
+// the reader's side, so a page turned over onto it lands short of the hand.
+// right: the leaf started on the right (its reader side is the other face).
+// tip: the fingertips on the very edge while turning a page, so the leaf can
+// swing away either way without touching the hand.
+function newsGrip(phi, right, out, tip = false) {
+  const u = NEWS.w + (tip ? 0.045 : 0.03);
+  const r = tip ? 0 : 0.016;
+  const cx = Math.cos(phi);
+  const sz = -Math.sin(phi);
+  // Reader-side normal: (-sin, -cos) for the left page; the right page's
+  // reader side is the other face.
+  const nx = right ? Math.sin(phi) : -Math.sin(phi);
+  const nz = right ? Math.cos(phi) : -Math.cos(phi);
+  return out.set(cx * u + nx * r, -0.03, sz * u + nz * r);
+}
+// Page turns: every 7 s the right hand lifts the right page's edge over to
+// the middle (0.6 s), lets it fall onto the left page (0.45 s) and goes back.
+const RT = { leaf: false, phi: 0, handPhi: 0, follow: 0, push: 0 };
+function readTurn(at) {
   const u = at % 7;
-  return u > 5.6 ? Math.sin(PI * ((u - 5.6) / 1.4)) : 0;
+  const start = PI - NEWS.open - 0.04;
+  RT.push = smooth((u - 5.0) / 0.4) * (1 - smooth((u - 6.4) / 0.5));
+  RT.leaf = u > 5.4 && u < 6.45;
+  RT.phi = start;
+  RT.follow = 0;
+  if (u > 5.4 && u < 6.0) {
+    RT.phi = mix(start, PI / 2, smooth((u - 5.4) / 0.6));
+    RT.handPhi = RT.phi;
+    RT.follow = smooth((u - 5.4) / 0.15);
+  } else if (u >= 6.0 && u < 6.7) {
+    const k = clamp((u - 6.0) / 0.45);
+    RT.phi = mix(PI / 2, NEWS.open + 0.04, k * k);
+    RT.handPhi = PI / 2;
+    RT.follow = 1 - smooth((u - 6.0) / 0.7);
+  }
+  return RT;
 }
 // Pestle: lift on a long ease-out, strike fast, rest a beat.
-function pestleY(c, at) {
+// The hands' height; at the bottom of the stroke the pestle's tip (0.2 below
+// its top, which is 0.06 above the hands) lands at o.strike, the floor of the
+// mortar's bowl in the root frame (default: props.js mortarPestle's, 0.075).
+function pestleY(c, at, o) {
   const u = (at % 0.95) / 0.95;
-  const lo = 0.36 * c.D.hs;
-  const hi = 0.6 * c.D.hs;
+  const lo = (o?.strike ?? 0.075) + 0.2 - 0.06;
+  const hi = lo + 0.24 * c.D.hs;
   if (u < 0.55) return mix(lo, hi, 1 - Math.pow(1 - u / 0.55, 3));
   if (u < 0.72) return mix(hi, lo, Math.pow((u - 0.55) / 0.17, 2));
   return lo;
@@ -1970,10 +2228,19 @@ function photoPos(c, k, out) {
   const eye = D.headPivot + D.eyeY;
   return out.set(0, mix(D.hipY + D.waist + D.T * 0.6, eye - 0.01, k), mix(0.28, 0.24, k) * D.hs);
 }
+// A point f of the way up the broom (1.2 m handle, a child's in proportion,
+// see kidScale): from its head on the ground (f = 0) to the handle's end
+// (f = 1), which stays out in front of the chest; the head lands wherever the
+// handle reaches.
+const kidScale = (D) => Math.min(1, D.hs / 0.92);
 function broomPoint(c, sx, f, out) {
   const { D } = c;
-  // Broom from its head on the ground ahead to a top point near the chest.
-  return out.set(mix(sx, 0.06 + sx * 0.2, f), mix(0.05, 1.12 * D.hs, f), mix(0.62 * D.hs, 0.14 * D.hs, f));
+  const len = 1.2 * kidScale(D);
+  const ex = 0.05 + sx * 0.25;
+  const ey = 1.0 * D.hs;
+  const ez = 0.28 * D.hs;
+  const hz = ez + Math.sqrt(Math.max(0.01, len * len - ey * ey - (ex - sx) ** 2));
+  return out.set(mix(sx, ex, f), mix(0, ey, f), mix(hz, ez, f));
 }
 function rollerY(c, at) {
   const u = (Math.sin(at * 2.1) + 1) / 2;
@@ -1984,6 +2251,111 @@ function rollerPoint(c, y, f, out) {
   const z = 1.05 * D.hs;
   // f = 0 is the pole's bottom end, held low in front; 1 is the roller.
   return out.set(0, mix(0.72 * D.hs, y, f), mix(0.3 * D.hs, z, f));
+}
+
+// ---------------------------------------------------------------------------
+// Collision shapes of a person, for the self-checks (people.check.mjs,
+// interior.check.mjs, street.check.mjs): capsules on the bones, sized from the
+// body meshes, plus the soles. Not used at run time.
+//
+// bodyShapes(person) -> { capsules: [{ name, bone, a, b, r, sx }], soles: [mesh, mesh] }
+//   a, b: segment ends in the bone's frame; r: radius; sx: x is divided by sx
+//   before measuring (an elliptic cross-section, wider than deep).
+// shapeDepth(cap, worldPoint) -> how deep the point is inside (negative: outside).
+export function bodyShapes(person) {
+  const r = person.root;
+  const D = person.dims;
+  const w = D.ws;
+  const by = (n) => r.getObjectByName(n);
+  const caps = [];
+  const cap = (name, bone, a, b, rad, sx = 1) => caps.push({ name, bone, a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), r: rad, sx });
+  cap('torso', by('chest'), [0, -D.waist * 0.6, 0], [0, D.T * 0.84, 0], 0.118 * w, 1.35);
+  cap('pelvis', by('hips'), [0, -0.07 * w, 0], [0, D.spineY + D.waist * 0.4, 0], 0.1 * w, 1.4);
+  cap('head', by('head'), [0, 0.7 * D.Rh, 0.02 * D.Rh], [0, 0.95 * D.Rh, 0.02 * D.Rh], 0.92 * D.Rh);
+  for (const [s, n] of [['L', 'thighL'], ['R', 'thighR']]) {
+    const thigh = by(n);
+    const shin = thigh.getObjectByName('shin');
+    cap(`thigh${s}`, thigh, [0, -0.02, 0], [0, -D.thigh, 0], 0.068 * w);
+    cap(`shin${s}`, shin, [0, 0, 0], [0, -D.shin + 0.02, 0], 0.045 * w);
+  }
+  for (const [s, n] of [['L', 'shoulderL'], ['R', 'shoulderR']]) {
+    const upper = by(n).children.find((o) => o.name === 'upperArm');
+    const fore = upper.children.find((o) => o.name === 'forearm');
+    const hand = fore.children.find((o) => o.name.startsWith('hand'));
+    cap(`upper${s}`, upper, [0, -0.03, 0], [0, -D.upper, 0], 0.042 * w);
+    cap(`fore${s}`, fore, [0, 0, 0], [0, -D.fore + 0.01, 0], 0.033 * w);
+    cap(`hand${s}`, hand, [0, -D.handR * 0.8, 0], [0, -D.handR * 0.8, 0], D.handR * 0.9);
+  }
+  const soles = ['thighL', 'thighR'].map((n) => by(n).getObjectByName('foot').children.find((o) => o.isMesh));
+  return { capsules: caps, soles };
+}
+// Points spread over a geometry's surface (its vertices plus a grid on every
+// triangle, about `step` apart), in its own frame: big flat props such as a
+// newspaper page have vertices only at their corners. Cached per geometry.
+const _samples = new WeakMap();
+export function surfaceSamples(geometry, step = 0.02) {
+  let out = _samples.get(geometry);
+  if (out) return out;
+  const pos = geometry.attributes.position;
+  const idx = geometry.index;
+  const pts = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const n = idx ? idx.count : pos.count;
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, idx ? idx.getX(i) : i);
+    b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1);
+    c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2);
+    const k = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step));
+    for (let u = 0; u <= k; u++) {
+      for (let v = 0; u + v <= k; v++) {
+        const w = k - u - v;
+        pts.push((a.x * u + b.x * v + c.x * w) / k, (a.y * u + b.y * v + c.y * w) / k, (a.z * u + b.z * v + c.z * w) / k);
+      }
+    }
+  }
+  out = new Float32Array(pts);
+  _samples.set(geometry, out);
+  return out;
+}
+const _sp = new THREE.Vector3();
+const _sm = new THREE.Matrix4();
+const _sab = new THREE.Vector3();
+export function shapeDepth(cap, p) {
+  if (cap.inv) {
+    // Quick reject against the world segment (shapesUpdate), elliptic radius included.
+    const far = distToSeg(p, cap.wa, cap.wb) - cap.r * Math.max(1, cap.sx) * cap.k;
+    if (far > 0.02) return -far;
+    _sp.copy(p).applyMatrix4(cap.inv);
+  } else _sp.copy(p).applyMatrix4(_sm.copy(cap.bone.matrixWorld).invert());
+  // The bone frames carry no scale; the person's root may (the table diorama).
+  const k = cap.inv ? cap.k : cap.bone.matrixWorld.getMaxScaleOnAxis();
+  _sp.x /= cap.sx;
+  _sab.subVectors(cap.b, cap.a);
+  const len2 = _sab.lengthSq();
+  const u = len2 > 0 ? clamp(_sd.subVectors(_sp, cap.a).dot(_sab) / len2) : 0;
+  const d = _sp.distanceTo(_sab.multiplyScalar(u).add(cap.a));
+  return (cap.r - d) * k;
+}
+// Caches each capsule's world placement after the person's matrices are
+// updated, so many shapeDepth calls in one frame are cheap.
+export function shapesUpdate(shapes) {
+  for (const cap of shapes.capsules) {
+    cap.inv = (cap.inv || new THREE.Matrix4()).copy(cap.bone.matrixWorld).invert();
+    cap.k = cap.bone.matrixWorld.getMaxScaleOnAxis();
+    cap.wa = (cap.wa || new THREE.Vector3()).copy(cap.a).applyMatrix4(cap.bone.matrixWorld);
+    cap.wb = (cap.wb || new THREE.Vector3()).copy(cap.b).applyMatrix4(cap.bone.matrixWorld);
+  }
+  return shapes;
+}
+const _sd = new THREE.Vector3();
+const _se = new THREE.Vector3();
+function distToSeg(p, a, b) {
+  _se.subVectors(b, a);
+  const l2 = _se.lengthSq();
+  const u = l2 > 0 ? clamp(_sd.subVectors(p, a).dot(_se) / l2) : 0;
+  return _sd.copy(a).addScaledVector(_se, u).distanceTo(p);
 }
 
 // ---------------------------------------------------------------------------
