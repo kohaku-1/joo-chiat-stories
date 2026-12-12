@@ -8,7 +8,11 @@
 //
 // frame() -> {
 //   projection, camera,                 Matrix4s for the overlay camera
-//   target: { visible, everSeen, matrix, lastSeenAt },
+//   target: { visible, everSeen, matrix, lastSeenAt, stable },
+//               stable: the pose is plausible and has settled, so content may be
+//               placed on it. 8th Wall: see poseGate (false for a while after a
+//               detection, and while the engine does not yet know the depth).
+//               MindAR and the simulator: the same as visible.
 //   up,                                 gravity up in tracker world, or null
 //   metric,     true when tracker-world units are about metres (8th Wall SLAM)
 //   groundY,    world y of the floor when known (8th Wall SLAM: 0), else null
@@ -23,6 +27,7 @@
 // }
 // tracker.debug -> a small plain object for the ?debug readout (see makeDebug).
 import * as THREE from 'three';
+import { PRINT_W, TARGET } from '../world/units.js';
 
 export const NEAR = 0.01; // tracker units (target widths)
 export const FAR = 100;
@@ -58,12 +63,88 @@ export function emptyState() {
   return {
     projection: new THREE.Matrix4(),
     camera: new THREE.Matrix4(),
-    target: { visible: false, everSeen: false, matrix: new THREE.Matrix4(), lastSeenAt: 0 },
+    target: { visible: false, everSeen: false, matrix: new THREE.Matrix4(), lastSeenAt: 0, stable: false },
     up: null,
     metric: false,
     groundY: null,
     targetName: null,
     metresPerUnit: null,
+  };
+}
+
+// 8th Wall's image-target pose before SLAM knows the depth: in headless Chrome
+// (fakecam, 30-90 cm, card on a table or a wall) the card always came out
+// exactly this many world units wide, wherever it really was, for 1-5 s (the
+// whole run at 30-40 cm on a table). Its direction from the camera is right,
+// its distance is not.
+export const UNSCALED_WIDTH = 1.638;
+
+// Metres per world unit that a target this many world units wide implies:
+// under 4 units it is the printed card, above that the real facade.
+export const impliedMetresPerUnit = (width) => (width > 0 ? (width < 4 ? PRINT_W : TARGET.width) / width : null);
+
+// Plausibility gate for a world-tracking (SLAM) target pose. Feed it every
+// detection; it says whether content may be placed on the pose (stable) and,
+// when not, why:
+//   'depth unknown'  the engine's placeholder width (UNSCALED_WIDTH) and the
+//                    pose was not corrected (a flat card moved onto the ground)
+//   'below floor'    the card is under the SLAM ground by over 10 % of the
+//                    camera's height above it
+//   'scale'          the width puts the camera implausibly high or low above
+//                    the SLAM ground (under minCamH or over maxCamH metres)
+//   'settling'       not yet settleMs of detections, or in that time the width
+//                    changed by more than spread or the card moved by more
+//                    than drift card widths (a pose not yet locked to the world)
+// sample: { now (ms), width (world units, after any correction), rawWidth (as
+// the engine reported it), corrected, x, y, z (card centre), groundY, camY }.
+export function poseGate({ settleMs = 300, spread = 1.08, drift = 0.2, minCamH = 0.05, maxCamH = 2.5 } = {}) {
+  let hist = [];
+  const out = { stable: false, why: 'not seen', scale: null };
+  const fail = (why) => {
+    hist = [];
+    out.stable = false;
+    out.why = why;
+    return out;
+  };
+  return {
+    state: out,
+    reset() {
+      hist = [];
+      out.stable = false;
+      out.why = 'not seen';
+      out.scale = null;
+    },
+    update({ now, width, rawWidth = width, corrected = false, x, y, z, groundY = null, camY = null }) {
+      out.scale = impliedMetresPerUnit(width);
+      if (!(width > 0)) return fail('scale');
+      if (!corrected && Math.abs(rawWidth / UNSCALED_WIDTH - 1) < 0.004) return fail('depth unknown');
+      if (groundY != null && camY != null) {
+        const h = Math.max(camY - groundY, 0.1);
+        if (y < groundY - 0.1 * h) return fail('below floor');
+        const camH = (camY - groundY) * (out.scale ?? 0);
+        if (width < 4 && camY > groundY && (camH < minCamH || camH > maxCamH)) return fail('scale');
+      }
+      hist.push({ t: now, w: width, x, y, z });
+      while (hist.length > 2 && now - hist[1].t >= settleMs) hist.shift();
+      let lo = Infinity;
+      let hi = 0;
+      let far = 0;
+      for (const h of hist) {
+        lo = Math.min(lo, h.w);
+        hi = Math.max(hi, h.w);
+        far = Math.max(far, Math.hypot(h.x - x, h.y - y, h.z - z));
+      }
+      if (hi / lo > spread || far > drift * width) {
+        // Start again from this detection: the earlier ones disagree with it.
+        hist = [hist[hist.length - 1]];
+        out.stable = false;
+        out.why = 'settling';
+        return out;
+      }
+      out.stable = hist.length >= 3 && now - hist[0].t >= settleMs;
+      out.why = out.stable ? 'ok' : 'settling';
+      return out;
+    },
   };
 }
 
@@ -275,7 +356,15 @@ export async function createTracker({ container, engine = 'auto', onStatus = () 
 
   if (choice === 'sim' || choice === 'sim-mindar') {
     const { createSimTracker } = await import('./sim.js');
-    return expose(await createSimTracker({ container, onStatus, detect: choice === 'sim-mindar' }));
+    const sim = await createSimTracker({ container, onStatus, detect: choice === 'sim-mindar' });
+    // The simulator's pose is ground truth: placeable whenever it is in view.
+    const simFrame = sim.frame;
+    sim.frame = () => {
+      const st = simFrame();
+      st.target.stable = st.target.visible;
+      return st;
+    };
+    return expose(sim);
   }
 
   if (choice === '8thwall') {

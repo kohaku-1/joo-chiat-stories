@@ -279,6 +279,13 @@ export default {
   'lens.note.pinned': 'Kad ditemui: jalan ini beralih ke kad',
   'lens.note.retry': 'Cuba kamera sekali lagi',
   'lens.note.dismiss': 'Sembunyikan nota ini',
+  'lens.hint.pad': 'Gunakan pad untuk berjalan di sepanjang jalan',
+  'lens.hint.keys': 'Berjalan di sepanjang jalan dengan WASD atau kekunci anak panah',
+  'lens.blend.button': 'Campurkan kamera dengan jalan lama ({n}% jalan lama)',
+  'lens.blend.title': 'Jalan lama di atas kamera',
+  'lens.blend.camera': 'Kamera',
+  'lens.blend.street': 'Jalan lama',
+  'lens.blend.value': '{n}% jalan lama',
 
   // Era bar (Lens)
   'erabar.group': 'Zaman',

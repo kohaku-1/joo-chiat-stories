@@ -271,6 +271,13 @@ export default {
   'lens.note.pinned': '找到卡片了：街道正移到卡片上',
   'lens.note.retry': '再试一次相机',
   'lens.note.dismiss': '隐藏这条提示',
+  'lens.hint.pad': '用摇杆沿街行走',
+  'lens.hint.keys': '用 WASD 或方向键沿街行走',
+  'lens.blend.button': '混合相机画面与老街（老街 {n}%）',
+  'lens.blend.title': '老街覆盖相机画面',
+  'lens.blend.camera': '相机',
+  'lens.blend.street': '老街',
+  'lens.blend.value': '老街 {n}%',
 
   // Era bar (Lens)
   'erabar.group': '年代',

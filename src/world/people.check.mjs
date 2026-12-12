@@ -158,14 +158,17 @@ for (const [name, speed, act] of [['baba1930s', 1.1, 'walk'], ['nyonya1930s', 0.
 //   - Hands and forearms stay out of the torso, head and thighs.
 // Riders (pedal, push, pull with real vehicles) are checked in vehicles.check.mjs.
 {
-  const { bodyShapes, shapeDepth, shapesUpdate, surfaceSamples } = await import('./people.js');
+  const { bodyShapes, shapeDepth, shapesUpdate, surfaceSamples, chestTop } = await import('./people.js');
   // What each action holds, and which capsules may touch it (the hands holding it).
   const HOLD = {
     read: [['newspaper'], ['handL', 'handR']],
     pound: [['pestle'], ['handL', 'handR']],
     stir: [['spatula'], ['handR']],
     fan: [['fan'], ['handR']],
-    'carry-pole': [['pole'], ['handR', 'upperR']],
+    // The pole rests on the shoulder, inside the torso capsule's round top
+    // (which stands 3-6 cm above the real shoulder there): it is checked
+    // against the chest's own meshes instead (see "rests on the shoulder").
+    'carry-pole': [['pole'], ['handR', 'upperR', 'torso']],
     carry: [['box'], ['handL', 'handR']],
     photo: [['camera', 'phone'], ['handL', 'handR']],
     chapteh: [['chapteh'], []],
@@ -195,6 +198,8 @@ for (const [name, speed, act] of [['baba1930s', 1.1, 'walk'], ['nyonya1930s', 0.
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const world = [];
+  const inv = new THREE.Matrix4();
+  const low = new Map();
   const LIMB_IN = { torso: 1, head: 1, pelvis: 1 }; // hands and forearms vs these
   for (const name of Object.keys(PRESETS)) {
     for (const act of ACTIONS) {
@@ -281,6 +286,29 @@ for (const [name, speed, act] of [['baba1930s', 1.1, 'walk'], ['nyonya1930s', 0.
               const wrist = c.name.startsWith('fore') && hands.includes(`hand${c.name.slice(4)}`);
               note(`${label}: prop ${n} in the ${c.name}`, deep, wrist ? 0.01 : 0.005, at);
             }
+            // The shoulder pole lies on the shoulder (or the towel on it):
+            // nowhere under the chest's meshes, and not floating above them.
+            if (n === 'pole') {
+              const chest = p.root.getObjectByName('chest');
+              inv.copy(chest.matrixWorld).invert();
+              low.clear();
+              for (let j = 0; j < cnt; j += 3) {
+                v.set(world[j], world[j + 1], world[j + 2]).applyMatrix4(inv);
+                if (Math.abs(v.z) > 0.2) continue;
+                const key = Math.round(v.x * 100) * 1000 + Math.round(v.z * 100);
+                if (!low.has(key) || low.get(key)[1] > v.y) low.set(key, [v.x, v.y, v.z]);
+              }
+              let sunk = -Infinity;
+              let gap = Infinity;
+              for (const [x, y, z] of low.values()) {
+                const top = chestTop(chest, x, z);
+                if (!Number.isFinite(top)) continue;
+                sunk = Math.max(sunk, top - y);
+                gap = Math.min(gap, y - top);
+              }
+              note(`${label}: prop pole in the shoulder`, sunk, 0.005, at);
+              note(`${label}: pole above the shoulder`, gap, 0.01, at);
+            }
           }
           // Hands and forearms vs torso, head, pelvis (and thighs while standing).
           for (const c of shapes.capsules) {
@@ -310,10 +338,7 @@ for (const [name, speed, act] of [['baba1930s', 1.1, 'walk'], ['nyonya1930s', 0.
     const w = top(re);
     if (w) report.push(`audit: ${what} ${(w[1][0] * 100).toFixed(1)} cm (${w[1][1]})`);
   }
-  // Work in progress (Lens v3 paused): the clipping fixes are not finished, so the audit reports
-  // instead of failing. Run with STRICT_CLIP=1 to make it fail again once the fixes land.
-  if (process.env.STRICT_CLIP) assert.equal(fails.length, 0, `${fails.length} clipping problems in ${kinds.size} kinds`);
-  else if (fails.length) report.push(`audit (not enforced yet): ${fails.length} clipping problems in ${kinds.size} kinds`);
+  assert.equal(fails.length, 0, `${fails.length} clipping problems in ${kinds.size} kinds`);
 }
 
 const sc = showcase();

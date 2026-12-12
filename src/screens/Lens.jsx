@@ -49,6 +49,19 @@ function noteFor(ar) {
   if (ar.placement !== 'free') return null;
   return ar.cameraLive ? { key: 'lens.note.noCard' } : { key: 'lens.note.slow' };
 }
+// The Camera / Old street slider: how much of the era's sky covers the camera
+// picture behind the street (0: plain AR, 100: fully in the old street).
+const BLEND_KEY = 'jcs-lens-blend';
+function readBlend() {
+  try {
+    const v = Number(localStorage.getItem(BLEND_KEY));
+    return Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0;
+  } catch {
+    return 0;
+  }
+}
+// Moving through the standing street: the pad on touch screens, keys elsewhere.
+const moveHint = () => (touch() ? 'lens.hint.pad' : 'lens.hint.keys');
 const AR_IDLE = { phase: 'idle', placement: null, reason: null, problem: null, cameraLive: false, countdown: null, trackerState: 'loading', look: 'drag', found: 0 };
 
 // The trackers report errors in English. English readers keep the exact line; other
@@ -122,6 +135,9 @@ export default function Lens({ walk = false }) {
   const [toast, setToast] = useState(null);
   const [hint, setHint] = useState(null);
   const [door, setDoor] = useState(null); // { house, inside }
+  const [blend, setBlend] = useState(readBlend); // 0..100
+  const blendRef = useRef(blend);
+  const [blendOpen, setBlendOpen] = useState(false);
   const passport = usePassport();
   const { badges } = useBadges();
   const { vouchers } = useVouchers();
@@ -171,7 +187,7 @@ export default function Lens({ walk = false }) {
       const look = LOOK_HINT[s.look] || LOOK_HINT.drag;
       // Pointing down at a card on a table, the houses rise above the view: say to lift the phone.
       const up = s.down && s.look !== 'drag' ? ['lens.hint.lookUp'] : [];
-      if (prev.phase === 'searching' && s.phase === 'growing') showHints(s.placement === 'card' ? ['lens.placed.card', ...up, look, TAP_HINT] : [...up, look, TAP_HINT]);
+      if (prev.phase === 'searching' && s.phase === 'growing') showHints(s.placement === 'card' ? ['lens.placed.card', ...up, look, TAP_HINT, moveHint()] : [...up, look, TAP_HINT, moveHint()]);
       else if (s.found > prev.found && prev.placement === 'free') showHints(['lens.note.pinned', TAP_HINT]);
     },
     [showHints],
@@ -245,6 +261,7 @@ export default function Lens({ walk = false }) {
             engine: arEngine,
             eraIndex: eraIndexRef.current,
             startedAt: tapAt.current,
+            blend: blendRef.current / 100,
             onState: (s) => !dead && onArState(s),
             onLock: (p) => !dead && onLock(p),
             onPick: pick,
@@ -286,6 +303,16 @@ export default function Lens({ walk = false }) {
   useEffect(() => {
     engineRef.current?.setEra(eraIndex);
   }, [eraIndex]);
+
+  useEffect(() => {
+    blendRef.current = blend;
+    engineRef.current?.setBlend?.(blend / 100);
+    try {
+      localStorage.setItem(BLEND_KEY, String(blend));
+    } catch {
+      /* private mode: the choice lasts this visit */
+    }
+  }, [blend]);
 
   // Era clock: the street moves back in time every ERA_SECONDS while playing.
   // It holds while a fact card is open, so the card keeps matching the street,
@@ -363,6 +390,9 @@ export default function Lens({ walk = false }) {
   const chrome = !door; // street controls hide while a door opens and inside
   const note = failed ? { key: 'lens.error.generic', retry: mode === 'ar' } : mode === 'ar' ? noteFor(ar) : null;
   const noteOn = chrome && note && noteHidden !== note.key;
+  // The blend only matters over a live camera (without one the sky is already full).
+  const blendOn = chrome && shown && ar.cameraLive && !fact;
+  const blendPanel = blendOn && blendOpen;
 
   let finderText = t('lens.finder.starting');
   if (ar.cameraLive) finderText = t('lens.finder.point');
@@ -496,6 +526,47 @@ export default function Lens({ walk = false }) {
           </div>
           <button type="button" className="icon-btn small" onClick={() => setFact(null)} aria-label={t('common.close')}>
             <Icon name="close" size={18} />
+          </button>
+        </div>
+      )}
+
+      {blendOn && (
+        <div className="lens-blend">
+          {blendPanel && (
+            <div className="lens-blend-panel" id="lens-blend-panel">
+              <div className="lens-blend-head">
+                <label htmlFor="lens-blend-range">{t('lens.blend.title')}</label>
+                <output htmlFor="lens-blend-range">{blend}%</output>
+              </div>
+              <input
+                id="lens-blend-range"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={blend}
+                aria-valuetext={t('lens.blend.value', { n: blend })}
+                onChange={(e) => setBlend(Number(e.target.value))}
+                onKeyDown={(e) => e.key === 'Escape' && setBlendOpen(false)}
+              />
+              <div className="lens-blend-ends" aria-hidden="true">
+                <span>{t('lens.blend.camera')}</span>
+                <span>{t('lens.blend.street')}</span>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className={`icon-btn dark lens-blend-btn${blend > 0 ? ' is-on' : ''}`}
+            aria-expanded={blendPanel}
+            aria-controls={blendPanel ? 'lens-blend-panel' : undefined}
+            aria-label={t('lens.blend.button', { n: blend })}
+            onClick={() => setBlendOpen((o) => !o)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+            </svg>
           </button>
         </div>
       )}

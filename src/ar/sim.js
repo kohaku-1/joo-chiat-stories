@@ -85,6 +85,23 @@ export function placeCamera(cam, aim, t, look) {
   cam.updateMatrixWorld();
 }
 
+// After the street appears a person lifts the phone from the card to look
+// along the street: the virtual phone rises to LIFT_Y and levels out over
+// LIFT_MS, keeping where it stands and the way it faces. Then it sways a
+// little; dragging looks around.
+const LIFT_Y = 1.5;
+const LIFT_MS = 1400;
+const liftEase = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const _liftEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _liftQ = new THREE.Quaternion();
+export function liftedPose(lift, t, look, outPos, outQuat) {
+  const yaw = lift.yaw + (look.a - lift.a) + 0.12 * Math.sin(0.11 * t) + 0.04 * Math.sin(0.41 * t + 2);
+  const pitch = clamp(0.05 - (look.e - lift.e) + 0.03 * Math.sin(0.17 * t + 1), -1.2, 1.2);
+  _liftEuler.set(pitch, yaw, 0.03 * Math.sin(0.23 * t));
+  outQuat.setFromEuler(_liftEuler);
+  outPos.set(lift.x + 0.01 * Math.sin(0.6 * t), LIFT_Y + 0.008 * Math.sin(0.9 * t + 1), lift.z + 0.01 * Math.sin(0.7 * t + 2));
+}
+
 function woodTexture() {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -219,6 +236,10 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
   let simTime = 0;
   let lastNow = 0;
   let dragging = null;
+  let lift = null; // { at, x, z, yaw, a, e, from: {pos, quat} } once the phone lifts
+  const liftPos = new THREE.Vector3();
+  const liftQuat = new THREE.Quaternion();
+  const liftFwd = new THREE.Vector3();
 
   function resize(width, height) {
     view = [Math.max(1, width), Math.max(1, height)];
@@ -263,7 +284,13 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     lastNow = now;
     if (!running) return;
     if (!api.paused && !dragging) simTime += dt;
-    placeCamera(cam, aim, simTime, look);
+    if (lift) {
+      liftedPose(lift, simTime, look, liftPos, liftQuat);
+      const k = liftEase(Math.min(1, (now - lift.at) / LIFT_MS));
+      cam.position.lerpVectors(lift.from.pos, liftPos, k);
+      cam.quaternion.slerpQuaternions(lift.from.quat, liftQuat, k);
+      cam.updateMatrixWorld();
+    } else placeCamera(cam, aim, simTime, look);
     renderer.render(scene, cam);
     const card = cardInView();
     groundTruth(unitTruth, cam.matrixWorld, card, feed[0], feed[1], view[0], view[1]);
@@ -275,6 +302,7 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
       unitTruth.target.visible = true;
       if (!t.visible) dbg.found++;
       t.visible = true;
+      t.stable = true; // ground truth: placeable at once (tracker.js contract)
       t.everSeen = true;
       t.lastSeenAt = now;
       truth.targetName = TARGET_NAME;
@@ -282,6 +310,7 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     } else {
       if (t.visible) dbg.lost++;
       t.visible = false;
+      t.stable = false;
       unitTruth.target.visible = false;
       status(t.everSeen ? 'lost' : 'searching');
     }
@@ -300,7 +329,7 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     dragging = null;
   };
   const onWheel = (e) => {
-    look.d = clamp(look.d * Math.exp(e.deltaY * 0.0012), 0.3, 1.2);
+    if (!lift) look.d = clamp(look.d * Math.exp(e.deltaY * 0.0012), 0.3, 1.2);
   };
   container.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
@@ -330,6 +359,24 @@ export async function createSimTracker({ container, onStatus = () => {}, detect 
     stop() {
       running = false;
       dbg.phase = 'stopped';
+    },
+    // The Lens calls this when the street appears: the phone lifts off the card (once).
+    lift() {
+      if (lift || !running) return;
+      liftFwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+      if (Math.hypot(liftFwd.x, liftFwd.z) < 0.2) liftFwd.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      lift = {
+        at: performance.now(),
+        x: cam.position.x,
+        z: cam.position.z,
+        yaw: Math.atan2(-liftFwd.x, -liftFwd.z),
+        a: look.a,
+        e: look.e,
+        from: { pos: cam.position.clone(), quat: cam.quaternion.clone() },
+      };
+      // liftedPose's sway is relative to simTime: start it from the current pose's yaw.
+      lift.yaw -= 0.12 * Math.sin(0.11 * simTime) + 0.04 * Math.sin(0.41 * simTime + 2);
+      dbg.lifted = true;
     },
     dispose() {
       running = false;

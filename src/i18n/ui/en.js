@@ -276,6 +276,13 @@ export default {
   'lens.note.pinned': 'Card found: the street moves onto it',
   'lens.note.retry': 'Try the camera again',
   'lens.note.dismiss': 'Hide this note',
+  'lens.hint.pad': 'Use the pad to walk along the street',
+  'lens.hint.keys': 'Walk along the street with WASD or the arrow keys',
+  'lens.blend.button': 'Blend the camera and the old street ({n}% old street)',
+  'lens.blend.title': 'Old street over the camera',
+  'lens.blend.camera': 'Camera',
+  'lens.blend.street': 'Old street',
+  'lens.blend.value': '{n}% old street',
 
   // Era bar (Lens)
   'erabar.group': 'Eras',

@@ -14,7 +14,7 @@
 // phone's height (CAMERA_HEIGHT) makes world units about metres, floor at 0.
 import * as THREE from 'three';
 import { PRINT_W, TARGET } from '../world/units.js';
-import { makeDebug, requestMotionAccess, withTimeout } from './tracker.js';
+import { makeDebug, poseGate, requestMotionAccess, withTimeout } from './tracker.js';
 
 const XR_SRC = '/external/xr/xr.js'; // copied there by scripts/copy-xr.mjs
 const TARGET_JSON = '/image-targets/koon-seng-facade.json';
@@ -280,7 +280,7 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
   const state = {
     projection: new THREE.Matrix4().copy(fallbackCam.projectionMatrix),
     camera: new THREE.Matrix4().makeTranslation(0, CAMERA_HEIGHT, 0),
-    target: { visible: false, everSeen: false, matrix: new THREE.Matrix4(), lastSeenAt: 0 },
+    target: { visible: false, everSeen: false, matrix: new THREE.Matrix4(), lastSeenAt: 0, stable: false },
     up: new THREE.Vector3(0, 1, 0), // SLAM world is gravity aligned
     metric: true, // SLAM origin at CAMERA_HEIGHT: units about metres (see the top of this file)
     groundY: 0,
@@ -288,6 +288,10 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
     metresPerUnit: null,
   };
   const settle = widthSettler();
+  // Holds the pose back (target.stable false) until it is plausible in SLAM
+  // world and has settled; see poseGate in tracker.js.
+  const gate = poseGate();
+  let rawWidth = null; // the card's width as 8th Wall reported it, before groundCard
   let live = false; // camera feed is up
   let running = false;
   let watchdog = 0;
@@ -327,8 +331,33 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
   let grounded = 0; // 8th Wall detections moved onto the SLAM ground (groundCard)
   const camAtCapture = new THREE.Matrix4();
 
+  // After each new pose: may content be placed on it? Without SLAM there is
+  // no world to check it against, so a found card is placeable.
+  const judge = (raw, corrected) => {
+    const e = state.target.matrix.elements;
+    if (!tracker.worldTracking) {
+      state.target.stable = true;
+      return;
+    }
+    _p.setFromMatrixPosition(state.camera);
+    const g = gate.update({ now: performance.now(), width: targetWidth, rawWidth: raw, corrected, x: e[12], y: e[13], z: e[14], groundY: state.groundY, camY: _p.y });
+    state.target.stable = g.stable;
+    if (!g.stable) return;
+    // Metres per unit only from placeable poses. Revised when the steady width
+    // moves by over 10 %: SLAM can settle its ground a few seconds after the
+    // first detection (seen headless: the card read 1.64 units for 3 s, then
+    // 0.74 for good).
+    const steady = settle(targetWidth);
+    const k = steady && slamMetresPerUnit(steady);
+    if (k && (state.metresPerUnit == null || Math.abs(k / state.metresPerUnit - 1) > 0.1)) state.metresPerUnit = k;
+  };
+
   const setVisible = () => {
     const v = nativeVisible || finder.visible;
+    if (!v) {
+      state.target.stable = false;
+      gate.reset();
+    }
     if (v === state.target.visible) return;
     state.target.visible = v;
     if (v) state.target.everSeen = true;
@@ -419,6 +448,7 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
       state.target.lastSeenAt = now;
       state.targetName = targetData.name;
       finder.visible = true;
+      judge(targetWidth, finder.how === 'ground');
     } else {
       finder.visible = false;
     }
@@ -438,19 +468,14 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
     if (found) d.found += 1;
     else d.updated += 1;
     targetMatrixFromDetail(detail, state.target.matrix);
-    if (tracker.worldTracking && groundCard(state.camera, state.target.matrix, state.groundY)) grounded += 1;
+    rawWidth = _s.setFromMatrixScale(state.target.matrix).x;
+    const corrected = tracker.worldTracking && groundCard(state.camera, state.target.matrix, state.groundY);
+    if (corrected) grounded += 1;
     targetWidth = _s.setFromMatrixScale(state.target.matrix).x;
-    if (tracker.worldTracking) {
-      // Revised when the steady width moves by over 10 %: SLAM can settle its
-      // ground a few seconds after the first detection (seen headless: the
-      // card read 1.64 units for 3 s, then 0.74 for good).
-      const steady = settle(targetWidth);
-      const k = steady && slamMetresPerUnit(steady);
-      if (k && (state.metresPerUnit == null || Math.abs(k / state.metresPerUnit - 1) > 0.1)) state.metresPerUnit = k;
-    }
     state.target.lastSeenAt = performance.now();
     state.targetName = detail.name;
     nativeVisible = true;
+    judge(rawWidth, corrected);
     setVisible();
   };
 
@@ -578,6 +603,8 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
       finder.status = 'idle';
       nativeVisible = false;
       state.target.visible = false;
+      state.target.stable = false;
+      gate.reset();
       d.phase = 'stopped';
       d.camera = 'idle';
       XR8.stop();
@@ -615,6 +642,10 @@ export async function create8thWallTracker({ container, onStatus = () => {}, sig
         everSeen: state.target.everSeen,
         target: state.targetName,
         targetWidth, // world units (m when metric) across the target image
+        rawWidth: rawWidth !== targetWidth ? rawWidth : null, // as 8th Wall reported it, when groundCard changed it
+        stable: state.target.stable, // the pose may be placed on (poseGate)
+        pose: state.target.visible && tracker.worldTracking ? gate.state.why : null, // ok | depth unknown | below floor | scale | settling
+        scaleEstimate: state.target.visible && tracker.worldTracking ? gate.state.scale : null, // metres per unit this pose implies
         metresPerUnit: state.metresPerUnit,
         grounded: grounded || null,
         finder: finder.on ? finder.status : 'off',
