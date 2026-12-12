@@ -105,6 +105,10 @@ scene.add(anchor, truthAnchor);
 const camera = new THREE.PerspectiveCamera();
 camera.matrixAutoUpdate = false;
 
+// Dev experiments (devtools/lens-debug/run-mindar.mjs): ?debug=1&tuning={...}
+// overrides MindAR's tuning for this page load.
+if (params.has('tuning')) window.__mindarTuning = JSON.parse(params.get('tuning'));
+
 const stage = $('stage');
 const statusEl = $('status');
 const tracker = await createTracker({

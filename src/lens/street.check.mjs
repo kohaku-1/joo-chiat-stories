@@ -123,6 +123,141 @@ for (const layout of ['walk', 'wall', 'table']) {
   }
 }
 
+// The walk layout's grow-in (the life-size Lens): from nothing to today's
+// street in 4 s, near row first, nothing below the ground once it is up, and
+// grow(1) leaves the street exactly as it was.
+{
+  for (let e = 0; e < ERAS.length; e++) {
+    const label = `walk/${ERAS[e].id} grow`;
+    const street = createStreet({ layout: 'walk', eraIndex: e });
+    const houses = [];
+    street.root.traverse((o) => o.userData.house !== undefined && o.parent === street.root && houses.push(o));
+    assert.equal(houses.length, 12, `${label}: ${houses.length} houses`);
+    street.grow(0);
+    assert.ok(houses.every((h) => !h.visible), `${label}: houses showing at t = 0`);
+    const seen = [];
+    let t = 0;
+    for (let f = 0; f < 6 / DT; f++) {
+      t += DT;
+      street.grow(Math.min(1, t / 4));
+      street.update(DT, t);
+      if (f % 3 === 0) checkFrame(street, `${label} t=${t.toFixed(1)}`);
+      // When each house first shows and whether any is above the ground before it is done.
+      houses.forEach((h, i) => {
+        if (h.visible && seen[i] === undefined) seen[i] = t;
+        assert.ok(h.position.y <= 1e-9, `${label}: house ${i} above the ground (${h.position.y})`);
+      });
+    }
+    // Every house is up, at rest, where it started.
+    for (const h of houses) assert.ok(h.visible && h.position.y === 0, `${label}: house at y ${h.position.y}`);
+    // The row the viewer faces (the Koon Seng row at z = 0; LENS_VIEW stands by the far kerb) rises first.
+    const near = houses.map((h, i) => [h.position.z < 7.6, seen[i]]);
+    const firstNear = Math.min(...near.filter(([n]) => n).map(([, s]) => s));
+    const firstFar = Math.min(...near.filter(([n]) => !n).map(([, s]) => s));
+    assert.ok(firstNear < firstFar, `${label}: rows rise in the wrong order (${firstNear}, ${firstFar})`);
+    assert.ok(street.debugAgents().length > 0, `${label}: nobody arrived`);
+    street.dispose();
+  }
+}
+
+// Road markings, per era and layout: what is painted, and that none of it is
+// under a parked car, off the road, or in front of a house gate.
+{
+  const { KERB_Z, FAR_KERB_Z } = await import('../world/units.js');
+  const WHITE = '#F3EFE4';
+  const YELLOW = '#EFC23F';
+  const report = [];
+  for (const layout of ['walk', 'table', 'wall']) {
+    for (let e = 0; e < ERAS.length; e++) {
+      const id = ERAS[e].id;
+      const street = createStreet({ layout, eraIndex: e });
+      const plan = street.debugMarkings(id);
+      const kinds = new Set(plan.map((p) => p.kind));
+      const label = `${layout}/${id} markings`;
+      const near = KERB_Z + 0.09;
+      const far = layout === 'table' ? KERB_Z + 5.5 - 0.09 : FAR_KERB_Z - 0.09;
+      // On the road, between the kerb stones.
+      for (const p of plan) assert.ok(p.z0 >= near - 1e-6 && p.z1 <= far + 1e-6, `${label}: ${p.kind} off the road (z ${p.z0.toFixed(2)}..${p.z1.toFixed(2)})`);
+      // No two pieces of paint on top of each other (but a zig-zag's own joints).
+      for (let i = 0; i < plan.length; i++) {
+        for (let j = i + 1; j < plan.length; j++) {
+          const a = plan[i];
+          const b = plan[j];
+          if (a.kind === b.kind && (a.kind === 'zigzag' || a.kind === 'slow')) continue;
+          const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+          const oz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+          assert.ok(ox <= 0.005 || oz <= 0.005, `${label}: ${a.kind} on top of ${b.kind} at x ${Math.max(a.x0, b.x0).toFixed(2)}, z ${Math.max(a.z0, b.z0).toFixed(2)}`);
+        }
+      }
+      const has = (k) => kinds.has(k);
+      if (id === '1930s') {
+        assert.ok(plan.every((p) => p.kind === 'rut' && p.colour !== WHITE && p.colour !== YELLOW), `${label}: paint on the laterite road`);
+      } else if (id === '1960s') {
+        assert.deepEqual([...kinds], ['centre'], `${label}: only a centre line (${[...kinds]})`);
+        assert.ok(plan.every((p) => p.colour === WHITE), `${label}: the centre line is white`);
+        const len = plan.reduce((s, p) => s + p.x1 - p.x0, 0);
+        assert.ok(len > (layout === 'walk' ? 40 : 15), `${label}: the centre line is unbroken (${len.toFixed(1)} m)`);
+      } else {
+        for (const k of ['centre', 'yellow', 'zebra', 'giveway', 'zigzag']) assert.ok(has(k), `${label}: no ${k}`);
+        assert.equal(has('slow'), id === '2020s', `${label}: SLOW only in the 2020s`);
+        // Dashed centre line: white, every dash at most 2 m.
+        for (const p of plan.filter((q) => q.kind === 'centre')) assert.ok(p.colour === WHITE && p.x1 - p.x0 <= 2.001, `${label}: centre dash ${(p.x1 - p.x0).toFixed(2)} m`);
+        // Double yellow lines along both kerbs: two lines at each.
+        const yz = new Set(plan.filter((p) => p.kind === 'yellow').map((p) => ((p.z0 + p.z1) / 2).toFixed(2)));
+        assert.ok(plan.filter((p) => p.kind === 'yellow').every((p) => p.colour === YELLOW), `${label}: kerb lines are yellow`);
+        assert.equal(yz.size, 4, `${label}: double yellow lines at both kerbs (${[...yz]})`);
+        // The zebra runs from kerb to kerb; its ends are clear of every gate.
+        const zebra = plan.filter((p) => p.kind === 'zebra');
+        const zx0 = Math.min(...zebra.map((p) => p.x0));
+        const zx1 = Math.max(...zebra.map((p) => p.x1));
+        assert.ok(Math.min(...zebra.map((p) => p.z0)) < near + 0.5 && Math.max(...zebra.map((p) => p.z1)) > far - 0.8, `${label}: the zebra does not cross the road`);
+        for (const g of street.gates) {
+          if (layout === 'wall' && g.side < 0) continue;
+          const gap = Math.max(g.x0 - zx1, zx0 - g.x1);
+          assert.ok(gap >= 0.1, `${label}: the crossing lands ${gap.toFixed(2)} m from a gate at x ${g.x0.toFixed(2)}..${g.x1.toFixed(2)}`);
+        }
+      }
+      // Every painted triangle faces up (the road is seen from above).
+      const paint = street.root.getObjectByName(`markings ${id}`);
+      let tris = 0;
+      paint?.traverse((m) => {
+        if (!m.isMesh) return;
+        const pos = m.geometry.attributes.position;
+        const ix = m.geometry.index.array;
+        const ab = new THREE.Vector3();
+        const ac = new THREE.Vector3();
+        const o = new THREE.Vector3();
+        for (let i = 0; i < ix.length; i += 3) {
+          o.fromBufferAttribute(pos, ix[i]);
+          ab.fromBufferAttribute(pos, ix[i + 1]).sub(o);
+          ac.fromBufferAttribute(pos, ix[i + 2]).sub(o);
+          assert.ok(ab.cross(ac).y > 0, `${label}: a triangle faces down`);
+          tris++;
+        }
+      });
+      assert.equal(tris, plan.length * 2, `${label}: ${tris} triangles for ${plan.length} pieces`);
+      // Nothing painted under a parked car (its body's footprint on the road).
+      street.root.updateMatrixWorld(true);
+      let cars = 0;
+      for (const pr of street.debugProps()) {
+        if (pr.kind !== 'park') continue;
+        cars++;
+        const b = new THREE.Box3();
+        pr.node.traverse((o) => {
+          if (o.isMesh && o.material.depthWrite !== false) b.union(new THREE.Box3().setFromObject(o, true));
+        });
+        for (const p of plan) {
+          const overlap = Math.min(p.x1, b.max.x) - Math.max(p.x0, b.min.x) > 0.01 && Math.min(p.z1, b.max.z) - Math.max(p.z0, b.min.z) > 0.01;
+          assert.ok(!overlap, `${label}: ${p.kind} under the parked car (x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}, z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)})`);
+        }
+      }
+      if (layout === 'walk') report.push(`${id}: ${[...kinds].join(', ') || 'none'} (${plan.length} pieces${cars ? `, clear of ${cars} parked car` : ''})`);
+      street.dispose();
+    }
+  }
+  console.log(`markings: ${report.join('; ')}`);
+}
+
 // Walk-mode collision: walking into a house front stops at the pavement.
 {
   const street = createStreet({ layout: 'walk', eraIndex: 2 });

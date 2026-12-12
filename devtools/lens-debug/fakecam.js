@@ -20,6 +20,11 @@
 //   sway        0..1 motion amount (default 1); 0 = still camera
 //   fovLong     field of view across the long side of the frame, degrees (63 = phoneFocal)
 //   orientation true to dispatch deviceorientation events (default true)
+//   aim         [x, y] aim point offset in target widths (card off-centre in the frame)
+//   blur        px of Gaussian blur on the output (soft focus / motion), default 0
+//   noise       0..1 sensor noise amplitude (0.04 is a dim room), default 0
+//   exposure    brightness multiplier (0.7 = dim, 1.3 = washed out), default 1
+//   contrast    contrast multiplier (0.6 = a pale home print), default 1
 // window.__fakecam then has:
 //   truth()     { camFromTarget: number[16] (column-major, target widths, GL camera:
 //                 x right, y up, looking down -z), f, w, h, up: [x,y,z] gravity up in camera frame,
@@ -43,6 +48,11 @@
       sway: 1,
       fovLong: 63,
       orientation: true,
+      aim: [0, 0],
+      blur: 0,
+      noise: 0,
+      exposure: 1,
+      contrast: 1,
       ...userOpts,
     };
     if (!opts.elev) opts.elev = opts.card === 'wall' ? 5 : 55;
@@ -53,13 +63,41 @@
     await img.decode();
     if (!opts.aspect) opts.aspect = img.naturalHeight / img.naturalWidth;
 
+    const glCanvas = document.createElement('canvas');
+    glCanvas.width = opts.w;
+    glCanvas.height = opts.h;
+    const gl = glCanvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+    // What the "camera" streams: the GL picture after blur, exposure and noise.
     const canvas = document.createElement('canvas');
     canvas.width = opts.w;
     canvas.height = opts.h;
     canvas.setAttribute('aria-hidden', 'true');
     canvas.style.cssText = 'position:fixed;left:-20000px;top:0;pointer-events:none';
     document.body.appendChild(canvas);
-    const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true });
+    const out2d = canvas.getContext('2d');
+    const grain = document.createElement('canvas');
+    grain.width = grain.height = 256;
+    const grainCtx = grain.getContext('2d');
+    const grainImg = grainCtx.createImageData(256, 256);
+    function post() {
+      out2d.filter = [opts.blur > 0 ? `blur(${opts.blur}px)` : '', opts.exposure !== 1 ? `brightness(${opts.exposure})` : '', opts.contrast !== 1 ? `contrast(${opts.contrast})` : ''].filter(Boolean).join(' ') || 'none';
+      out2d.drawImage(glCanvas, 0, 0);
+      out2d.filter = 'none';
+      if (opts.noise > 0) {
+        const a = grainImg.data;
+        for (let i = 0; i < a.length; i += 4) {
+          const v = Math.random() * 255;
+          a[i] = a[i + 1] = a[i + 2] = v;
+          a[i + 3] = 255 * opts.noise;
+        }
+        grainCtx.putImageData(grainImg, 0, 0);
+        out2d.globalCompositeOperation = 'overlay';
+        const ox = Math.random() * 256;
+        const oy = Math.random() * 256;
+        for (let y = -oy; y < opts.h; y += 256) for (let x = -ox; x < opts.w; x += 256) out2d.drawImage(grain, x, y);
+        out2d.globalCompositeOperation = 'source-over';
+      }
+    }
 
     const vs = `attribute vec3 p; attribute vec2 uv; uniform mat4 mvp; varying vec2 v;
       void main(){ v = uv; gl_Position = mvp * vec4(p, 1.0); }`;
@@ -157,7 +195,9 @@
       // Orbit around the card centre. Table: elevation above the table plane, from +z (the near edge).
       // Wall: elevation above the horizontal, from in front of the wall.
       const eye = [d * Math.sin(az) * Math.cos(el), d * Math.sin(el), d * Math.cos(az) * Math.cos(el)];
-      const aim = [0.01 * s * Math.sin(1.7 * t), 0.008 * s * Math.sin(2.3 * t + 1), 0];
+      // Aim offset in the card plane; table: image-up (+y) is room -z.
+      const [ax, ay] = opts.aim || [0, 0];
+      const aim = [ax + 0.01 * s * Math.sin(1.7 * t), 0.008 * s * Math.sin(2.3 * t + 1) + (opts.card === 'wall' ? ay : 0), opts.card === 'wall' ? 0 : -ay];
       const back = norm(eye.map((e, i) => e - aim[i])); // camera +z
       let right = norm(cross([0, 1, 0], back));
       let up = cross(back, right);
@@ -210,6 +250,7 @@
         gl.uniform4fv(loc.tint, tint);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
+      post();
       api.frames++;
       const [beta, gamma] = betaGamma(pose.gravityUp);
       last = { camFromTarget, cameraWorld: pose.world, f: focal(), w: opts.w, h: opts.h, up: pose.gravityUp, beta, gamma, t };

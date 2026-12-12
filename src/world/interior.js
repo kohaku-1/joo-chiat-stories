@@ -710,6 +710,196 @@ function buildStair(B) {
   B.add('#3FA3A0', box(0.02, 0.05, 2.2, { at: [-HW + 0.012, 1.27, -15.75], r: 0.006 }));
 }
 
+export const FAMILY = [
+  { id: 'baba', hotspot: 'blackwood', get who() { return tr('family.baba.who'); }, spec: { ...PRESETS.baba1930s, headwear: undefined }, action: 'read', opts: { seat: 0.48 } },
+  { id: 'girl', hotspot: 'beadwork', get who() { return tr('family.girl.who'); }, spec: { name: 'Nyonya girl', height: 1.3, build: 'f', skin: '#F1C7A5', hair: 'pigtails', outfit: 'kebaya', colours: { top: '#FBE9EF', bottom: '#2F6E5B', accent: '#E58FA8', pattern: '#F2C14E' } }, action: 'sit' },
+  { id: 'nyonya', hotspot: 'tok-panjang', get who() { return tr('family.nyonya.who'); }, spec: { ...PRESETS.nyonya1930s, props: [] }, action: 'stir' },
+  { id: 'boy', hotspot: 'charcoal-stove', get who() { return tr('family.boy.who'); }, spec: { ...PRESETS.kid1960s, name: 'Boy', colours: { top: '#F4F1EA', bottom: '#3E5C8C', accent: '#F4F1EA' } }, action: 'fan' },
+  { id: 'grandma', hotspot: 'batu-lesong', get who() { return tr('family.grandma.who'); }, spec: PRESETS.nyonyaElder1930s, action: 'pound', opts: { strike: 0.17 } },
+];
+
+// Furniture the family sits at, works at or reaches over, as world boxes
+// { name, box: [x0, y0, z0, x1, y1, z1], seat } or upright cylinders
+// { name, cyl: [x, z, r, y0, y1], seat } (seat: whose seat it is, so their
+// pelvis and thighs may rest on it), and the batu lesong's bowl, for
+// interior.check.mjs. heights: { id: height in m } of the sitters.
+export function familyFurniture(heights) {
+  const out = [];
+  const place = (name, [x, z, yaw = 0], parts, seat) => {
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    for (const [x0, y0, z0, x1, y1, z1] of parts) {
+      const xs = [];
+      const zs = [];
+      for (const lx of [x0, x1]) {
+        for (const lz of [z0, z1]) {
+          xs.push(x + c * lx + sn * lz);
+          zs.push(z - sn * lx + c * lz);
+        }
+      }
+      out.push({ name, box: [Math.min(...xs), y0, Math.min(...zs), Math.max(...xs), y1, Math.max(...zs)], seat });
+    }
+  };
+  // The Baba's blackwood chair (props.js blackwoodChair): seat, arms, arm posts, back.
+  place('chair', P.baba, [[-0.3, 0.425, -0.24, 0.3, 0.484, 0.24]], 'baba');
+  place('chair arms', P.baba, [-1, 1].flatMap((s) => [[s * 0.27 - 0.018, 0.672, -0.23, s * 0.27 + 0.018, 0.708, 0.21], [s * 0.27 - 0.018, 0.46, 0.182, s * 0.27 + 0.018, 0.68, 0.218]]));
+  place('chair back', P.baba, [[-0.33, 0.47, -0.235, 0.33, 1.085, -0.185]]);
+  for (const t of P.hallTablesR) place('tea table', t, [[-0.25, 0.0, -0.25, 0.25, 0.78, 0.25]]);
+  const seatH = (id, k) => (heights[id] * k) / 1.65;
+  const cylAt = (name, x, z, r, y1, seat, y0 = 0) => out.push({ name, cyl: [x, z, r, y0, y1], seat });
+  cylAt('stool', P.girl[0], P.girl[1], 0.16, seatH('girl', 0.45), 'girl');
+  const [yx, yz] = [P.girl[0] + Math.cos(P.girl[2]) * 0.42 + Math.sin(P.girl[2]) * 0.05, P.girl[1] - Math.sin(P.girl[2]) * 0.42 + Math.cos(P.girl[2]) * 0.05];
+  place('bead table', [yx, yz], [[-0.2, 0, -0.2, 0.2, 0.54, 0.2]]);
+  cylAt('stool', P.boy[0], P.boy[1] - 0.03, 0.12, seatH('boy', 0.3), 'boy');
+  // The stove (props.js charcoalStove, about 0.22 across the body) and its pot.
+  cylAt('stove', P.stove[0], P.stove[1], 0.22, 0.31);
+  cylAt('pot', P.stove[0], P.stove[1], 0.17, 0.52, undefined, 0.29);
+  cylAt('stool', P.grandma[0] - Math.sin(P.grandma[2]) * 0.03, P.grandma[1] - Math.cos(P.grandma[2]) * 0.03, 0.15, seatH('grandma', 0.3), 'grandma');
+  place('tok panjang', [0, 0], [[P.tok.x0, 0.71, P.tok.z0, P.tok.x1, 0.766, P.tok.z1]]);
+  const [mx, mz] = lesongAt();
+  // The lesong's outside, for limbs (the pestle is checked against its mouth).
+  out.push({ name: 'lesong', cyl: [mx, mz, 0.152, 0, 0.205], noProp: true });
+  return { boxes: out, lesong: { x: mx, z: mz, mouth: 0.126, rim: 0.205, floor: 0.14 } };
+}
+// The batu lesong, LESONG m in front of the grandmother.
+const LESONG = 0.5;
+function lesongAt() {
+  return [P.grandma[0] + Math.sin(P.grandma[2]) * LESONG, P.grandma[1] + Math.cos(P.grandma[2]) * LESONG];
+}
+
+// The family at home, posed and animated (also built headless by
+// interior.check.mjs, which samples their feet and props against the
+// furniture). update(dt, t) runs their poses and the touches added after them.
+export function createFamily() {
+  const ups = [];
+  const people = {};
+  FAMILY.forEach((f, i) => {
+    const p = createPerson(f.spec, { seed: 40 + i });
+    const [x, z, yaw] = P[f.id];
+    p.root.position.set(x, 0, z);
+    p.root.rotation.y = yaw;
+    p.setAction(f.action, f.opts || {});
+    people[f.id] = { ...f, p };
+  });
+  // The girl's beadwork: a small frame on her lap, the needle hand pulling
+  // thread up and back down, head bowed over the work.
+  {
+    const g = people.girl.p;
+    g.update(0, 0, 0);
+    g.root.updateMatrixWorld(true);
+    const handL = g.root.getObjectByName('handL');
+    const handR = g.root.getObjectByName('handR');
+    const neck = g.root.getObjectByName('neck');
+    const foreR = handR.parent;
+    const mid = handL.getWorldPosition(V()).add(handR.getWorldPosition(V())).multiplyScalar(0.5);
+    const local = g.root.worldToLocal(mid.clone());
+    const work = new THREE.Group();
+    work.position.set(local.x, local.y - 0.03, local.z + 0.03);
+    work.rotation.x = -0.35;
+    const WB = builder();
+    // Narrow side across, so it fits between her hands.
+    WB.add('#D9A944', box(0.12, 0.015, 0.2, { r: 0.006 }));
+    WB.add('#F7F4EA', box(0.09, 0.017, 0.16, { r: 0.004 }));
+    const beads = ['#E25C7A', '#3B6FB6', '#F2C14E', '#2E8C7E'];
+    for (let i = 0; i < 12; i++) WB.add(beads[i % 4], ball(0.008, { at: [-0.015 + Math.floor(i / 6) * 0.03, 0.012, -0.06 + (i % 6) * 0.024], ws: 5, hs: 3 }));
+    WB.build(work);
+    g.root.add(work);
+    const thread = new THREE.Mesh(cyl(0.0025, 0.0025, 1, { seg: 3 }).translate(0, 0.5, 0), toon('#E25C7A', { outline: false }));
+    thread.raycast = () => {};
+    g.root.add(thread);
+    const a = V();
+    const b = V();
+    const d = V();
+    const up = V(0, 1, 0);
+    ups.push((dt, t) => {
+      // Pull up quickly, lower slowly, pause: about one stitch every 2.4 s.
+      const u = (t % 2.4) / 2.4;
+      const k = u < 0.25 ? Math.sin((u / 0.25) * PI * 0.5) : u < 0.75 ? Math.cos(((u - 0.25) / 0.5) * PI * 0.5) : 0;
+      foreR.rotation.x -= 0.55 * k;
+      neck.rotation.x += 0.45;
+      g.root.updateMatrixWorld(true);
+      g.root.worldToLocal(handR.getWorldPosition(a));
+      b.set(work.position.x, work.position.y + 0.02, work.position.z + 0.02);
+      d.subVectors(a, b);
+      thread.position.copy(b);
+      thread.scale.set(1, Math.max(0.01, d.length()), 1);
+      thread.quaternion.setFromUnitVectors(up, d.normalize());
+    });
+  }
+  // Grandmother: tuck her feet back under the stool so her shins and hem
+  // clear the batu lesong. A two-bone fit in the hips' side plane, applied
+  // after her pose every frame; the sarong follows the new thigh and knee.
+  {
+    const g = people.grandma.p;
+    g.update(0, 0, 0);
+    g.root.updateMatrixWorld(true);
+    const hips = g.root.getObjectByName('hips');
+    const skirt = g.root.getObjectByName('skirt');
+    const skirtLow = g.root.getObjectByName('skirtLow');
+    const legs = ['thighL', 'thighR'].map((n) => {
+      const thigh = g.root.getObjectByName(n);
+      const shin = thigh.getObjectByName('shin');
+      const foot = shin.getObjectByName('foot');
+      return { thigh, shin, foot, L1: shin.position.length(), L2: foot.position.length() };
+    });
+    const smooth = (x) => {
+      const k = clamp01(x);
+      return k * k * (3 - 2 * k);
+    };
+    const pestle = g.root.getObjectByName('pestle');
+    // A slimmer lower hem so the lap clears the mortar's back rim.
+    skirtLow?.scale.set(0.8, 1, 0.8);
+    const T = V();
+    ups.push(() => {
+      if (pestle) pestle.rotation.x = -0.25;
+      g.root.updateMatrixWorld(true);
+      let A2 = 0;
+      let K2 = 0;
+      for (const l of legs) {
+        const { thigh, shin, foot, L1, L2 } = l;
+        const footNow = foot.getWorldPosition(V());
+        T.set(g.root.worldToLocal(footNow).x, 0.065, 0.13);
+        hips.worldToLocal(g.root.localToWorld(T));
+        const ty = T.y - thigh.position.y;
+        const tz = T.z - thigh.position.z;
+        const D = Math.min(L1 + L2 - 0.005, Math.hypot(ty, tz));
+        const aT = Math.atan2(-tz, -ty);
+        const A = aT - Math.acos(Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)));
+        const K = PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))));
+        foot.rotation.x += thigh.rotation.x + shin.rotation.x - A - K;
+        thigh.rotation.x = A;
+        shin.rotation.x = K;
+        A2 += A / 2;
+        K2 += K / 2;
+      }
+      if (skirt) skirt.rotation.x = A2;
+      if (skirtLow) skirtLow.rotation.x = K2 * smooth((K2 - 0.25) / 0.7);
+    });
+  }
+
+  // The young Nyonya serves for a while, then turns to chat, and back.
+  {
+    const n = people.nyonya.p;
+    let next = 7;
+    ups.push((dt, t) => {
+      if (t < next) return;
+      const serving = n.action === 'stir';
+      n.setAction(serving ? 'talk' : 'stir');
+      next = t + (serving ? 3.2 : 7.5);
+    });
+  }
+  return {
+    people,
+    update(dt, t) {
+      for (const f of Object.values(people)) f.p.update(dt, t, 0);
+      for (const u of ups) u(dt, t);
+    },
+    dispose() {
+      for (const f of Object.values(people)) f.p.dispose();
+    },
+  };
+}
+
 export async function createInterior({ canvas, container, onSelect = () => {}, onRoom = () => {}, autoEnter = true }) {
   const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const { renderer, effect } = createRenderer(canvas, { thickness: 0.0028 });
@@ -942,8 +1132,7 @@ export async function createInterior({ canvas, container, onSelect = () => {}, o
   // Batu lesong out in front of her shins and lap (her feet are tucked back
   // under the stool and the pestle tips forward a little, below), low and
   // wide-mouthed so the pestle lands in the rempah.
-  const LESONG = 0.5;
-  const [mx, mz] = [P.grandma[0] + Math.sin(P.grandma[2]) * LESONG, P.grandma[1] + Math.cos(P.grandma[2]) * LESONG];
+  const [mx, mz] = lesongAt();
   const granite = toon('#ffffff', { map: graniteTex() });
   B.add(granite, lathe([[0.1, 0], [0.14, 0.03], [0.152, 0.11], [0.148, 0.19], [0.14, 0.205], [0.126, 0.2], [0.08, 0.15], [0, 0.14]], { seg: 18, at: [mx, 0, mz] }));
   B.add('#C9792E', ball(0.085, { ws: 12, hs: 6, scale: [1, 0.3, 1], at: [mx, 0.158, mz] })); // rempah
@@ -973,137 +1162,19 @@ export async function createInterior({ canvas, container, onSelect = () => {}, o
   B.add('#C9A24A', lathe([[0, 0], [0.05, 0], [0.06, 0.05], [0.05, 0.07], [0, 0.07]], { seg: 10, at: [-HW + 0.15, 1.87, -18.7] }));
 
   // --- The family.
-  const FAMILY = [
-    { id: 'baba', hotspot: 'blackwood', get who() { return tr('family.baba.who'); }, spec: { ...PRESETS.baba1930s, headwear: undefined }, action: 'read', opts: { seat: 0.48 } },
-    { id: 'girl', hotspot: 'beadwork', get who() { return tr('family.girl.who'); }, spec: { name: 'Nyonya girl', height: 1.3, build: 'f', skin: '#F1C7A5', hair: 'pigtails', outfit: 'kebaya', colours: { top: '#FBE9EF', bottom: '#2F6E5B', accent: '#E58FA8', pattern: '#F2C14E' } }, action: 'sit' },
-    { id: 'nyonya', hotspot: 'tok-panjang', get who() { return tr('family.nyonya.who'); }, spec: { ...PRESETS.nyonya1930s, props: [] }, action: 'stir' },
-    { id: 'boy', hotspot: 'charcoal-stove', get who() { return tr('family.boy.who'); }, spec: { ...PRESETS.kid1960s, name: 'Boy', colours: { top: '#F4F1EA', bottom: '#3E5C8C', accent: '#F4F1EA' } }, action: 'fan' },
-    { id: 'grandma', hotspot: 'batu-lesong', get who() { return tr('family.grandma.who'); }, spec: PRESETS.nyonyaElder1930s, action: 'pound' },
-  ];
-  const people = {};
-  FAMILY.forEach((f, i) => {
-    const p = createPerson(f.spec, { seed: 40 + i });
-    const [x, z, yaw] = P[f.id];
-    p.root.position.set(x, 0, z);
-    p.root.rotation.y = yaw;
-    p.setAction(f.action, f.opts || {});
-    p.root.userData.pick = { type: 'person', id: f.id };
-    scene.add(p.root);
-    people[f.id] = { ...f, p };
-    disposers.push(() => p.dispose());
-  });
+  const fam = createFamily();
+  const people = fam.people;
+  for (const f of Object.values(people)) {
+    f.p.root.userData.pick = { type: 'person', id: f.id };
+    scene.add(f.p.root);
+  }
+  disposers.push(() => fam.dispose());
   // Seats sized to each sitter (actions put the seat bones at 0.3 or 0.45 x height/1.65).
   const seat = (id, k) => people[id].p.height * k / 1.65;
   B.place(stool(seat('girl', 0.45), 0.16), P.girl[0], P.girl[1]);
   B.place(stool(seat('boy', 0.3), 0.12), P.boy[0], P.boy[1] - 0.03);
   B.place(stool(seat('grandma', 0.3), 0.15), P.grandma[0] - Math.sin(P.grandma[2]) * 0.03, P.grandma[1] - Math.cos(P.grandma[2]) * 0.03);
 
-  // The girl's beadwork: a small frame on her lap, the needle hand pulling
-  // thread up and back down, head bowed over the work.
-  {
-    const g = people.girl.p;
-    g.update(0, 0, 0);
-    g.root.updateMatrixWorld(true);
-    const handL = g.root.getObjectByName('handL');
-    const handR = g.root.getObjectByName('handR');
-    const neck = g.root.getObjectByName('neck');
-    const foreR = handR.parent;
-    const mid = handL.getWorldPosition(V()).add(handR.getWorldPosition(V())).multiplyScalar(0.5);
-    const local = g.root.worldToLocal(mid.clone());
-    const work = new THREE.Group();
-    work.position.set(local.x, local.y - 0.03, local.z + 0.03);
-    work.rotation.x = -0.35;
-    const WB = builder();
-    // Narrow side across, so it fits between her hands.
-    WB.add('#D9A944', box(0.12, 0.015, 0.2, { r: 0.006 }));
-    WB.add('#F7F4EA', box(0.09, 0.017, 0.16, { r: 0.004 }));
-    const beads = ['#E25C7A', '#3B6FB6', '#F2C14E', '#2E8C7E'];
-    for (let i = 0; i < 12; i++) WB.add(beads[i % 4], ball(0.008, { at: [-0.015 + Math.floor(i / 6) * 0.03, 0.012, -0.06 + (i % 6) * 0.024], ws: 5, hs: 3 }));
-    WB.build(work);
-    g.root.add(work);
-    const thread = new THREE.Mesh(cyl(0.0025, 0.0025, 1, { seg: 3 }).translate(0, 0.5, 0), toon('#E25C7A', { outline: false }));
-    thread.raycast = () => {};
-    g.root.add(thread);
-    const a = V();
-    const b = V();
-    const up = V(0, 1, 0);
-    updaters.push((dt, t) => {
-      // Pull up quickly, lower slowly, pause: about one stitch every 2.4 s.
-      const u = (t % 2.4) / 2.4;
-      const k = u < 0.25 ? Math.sin((u / 0.25) * PI * 0.5) : u < 0.75 ? Math.cos(((u - 0.25) / 0.5) * PI * 0.5) : 0;
-      foreR.rotation.x -= 0.55 * k;
-      neck.rotation.x += 0.45;
-      g.root.updateMatrixWorld(true);
-      g.root.worldToLocal(handR.getWorldPosition(a));
-      b.set(work.position.x, work.position.y + 0.02, work.position.z + 0.02);
-      const d = a.clone().sub(b);
-      thread.position.copy(b);
-      thread.scale.set(1, Math.max(0.01, d.length()), 1);
-      thread.quaternion.setFromUnitVectors(up, d.normalize());
-    });
-  }
-  // Grandmother: tuck her feet back under the stool so her shins and hem
-  // clear the batu lesong. A two-bone fit in the hips' side plane, applied
-  // after her pose every frame; the sarong follows the new thigh and knee.
-  {
-    const g = people.grandma.p;
-    g.update(0, 0, 0);
-    g.root.updateMatrixWorld(true);
-    const hips = g.root.getObjectByName('hips');
-    const skirt = g.root.getObjectByName('skirt');
-    const skirtLow = g.root.getObjectByName('skirtLow');
-    const legs = ['thighL', 'thighR'].map((n) => {
-      const thigh = g.root.getObjectByName(n);
-      const shin = thigh.getObjectByName('shin');
-      const foot = shin.getObjectByName('foot');
-      return { thigh, shin, foot, L1: shin.position.length(), L2: foot.position.length() };
-    });
-    const smooth = (x) => {
-      const k = clamp01(x);
-      return k * k * (3 - 2 * k);
-    };
-    const pestle = g.root.getObjectByName('pestle');
-    // A slimmer lower hem so the lap clears the mortar's back rim.
-    skirtLow?.scale.set(0.8, 1, 0.8);
-    const T = V();
-    updaters.push(() => {
-      if (pestle) pestle.rotation.x = -0.25;
-      g.root.updateMatrixWorld(true);
-      let A2 = 0;
-      let K2 = 0;
-      for (const l of legs) {
-        const { thigh, shin, foot, L1, L2 } = l;
-        const footNow = foot.getWorldPosition(V());
-        T.set(g.root.worldToLocal(footNow).x, 0.065, 0.13);
-        hips.worldToLocal(g.root.localToWorld(T));
-        const ty = T.y - thigh.position.y;
-        const tz = T.z - thigh.position.z;
-        const D = Math.min(L1 + L2 - 0.005, Math.hypot(ty, tz));
-        const aT = Math.atan2(-tz, -ty);
-        const A = aT - Math.acos(Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)));
-        const K = PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))));
-        foot.rotation.x += thigh.rotation.x + shin.rotation.x - A - K;
-        thigh.rotation.x = A;
-        shin.rotation.x = K;
-        A2 += A / 2;
-        K2 += K / 2;
-      }
-      if (skirt) skirt.rotation.x = A2;
-      if (skirtLow) skirtLow.rotation.x = K2 * smooth((K2 - 0.25) / 0.7);
-    });
-  }
-
-  // The young Nyonya serves for a while, then turns to chat, and back.
-  {
-    const n = people.nyonya.p;
-    let next = 7;
-    updaters.push((dt, t) => {
-      if (t < next) return;
-      const serving = n.action === 'stir';
-      n.setAction(serving ? 'talk' : 'stir');
-      next = t + (serving ? 3.2 : 7.5);
-    });
-  }
   B.build(scene);
 
   // --- Hotspot markers and next-room chevrons.
@@ -1521,7 +1592,7 @@ export async function createInterior({ canvas, container, onSelect = () => {}, o
     last = now;
     t += dt;
     stepCamera(dt);
-    for (const f of family) f.p.update(dt, t, 0);
+    fam.update(dt, t);
     for (const u of updaters) u(dt, t);
     for (const b of billboards) b.quaternion.copy(camera.quaternion);
     const pulse = 1 + 0.06 * (1 - Math.cos((t / 1.5) * PI * 2));

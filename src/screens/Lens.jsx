@@ -1,6 +1,8 @@
 // The Heritage Lens: point the camera at the Koon Seng Road houses (or the
-// printed card) and the street grows out of them, era by era. Without a
-// camera, walk the same street on screen. Tap a front door to go inside.
+// printed card) and the life-size street grows out of them, era by era. No
+// card in view, no tracking or no camera: the street appears in front of the
+// viewer anyway (src/lens/engines.js). Or walk the same street on screen.
+// Tap a front door to go inside.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import EraBar, { EraNote } from '../components/EraBar';
@@ -15,22 +17,39 @@ import './lens.css';
 
 const InsideView = lazy(() => import('../lens/InsideView'));
 
+// The engines (three.js, the street, the trackers) load while the intro is
+// read, so the start tap can ask for motion sensors on the spot.
+let enginesModule = null;
+const loadEngines = () => import('../lens/engines.js').then((m) => (enginesModule = m));
+// iOS grants motion sensors (gyroscope looking, 8th Wall world tracking) only
+// from inside a tap and asks once: call this first thing in the tap handler.
+function askMotion() {
+  if (enginesModule?.requestMotionAccess) return void enginesModule.requestMotionAccess();
+  for (const E of [globalThis.DeviceMotionEvent, globalThis.DeviceOrientationEvent]) {
+    if (typeof E?.requestPermission === 'function') E.requestPermission().catch(() => {});
+  }
+}
+const debugWanted = () => new URLSearchParams(window.location.search).has('debug');
+
 const SPOT_ID = 'koon-seng';
 const REWARD_ID = 'sago-gula-melaka';
 const hashQuery = () => new URLSearchParams(window.location.hash.split('?')[1] || '');
 // The trackers read ?ar= from the real query string; the hash route may carry it too.
 const urlEngine = () => new URLSearchParams(window.location.search).get('ar') || hashQuery().get('ar');
 const touch = () => window.matchMedia?.('(pointer: coarse)').matches;
-// iOS grants motion sensors (needed for walking around the AR street) only
-// inside a tap, and the engine finishes loading after the first tap is gone.
-const motionNeedsTap = () => touch() && typeof globalThis.DeviceOrientationEvent?.requestPermission === 'function';
 
 // Hint keys; t() runs when a hint is shown, so it uses the current language.
-const PLACED = {
-  table: 'lens.placed.table',
-  wall: 'lens.placed.wall',
-};
 const TAP_HINT = 'lens.hint.tap';
+const LOOK_HINT = { '6dof': 'lens.hint.walkAround', gyro: 'lens.hint.turn', drag: 'lens.hint.drag' };
+// The small note when the street stands without the card, and whether it offers the camera again.
+function noteFor(ar) {
+  if (ar.phase !== 'growing' && ar.phase !== 'placed') return null;
+  if (ar.problem === 'camera') return { key: 'lens.note.noCamera', retry: true, detail: true };
+  if (ar.problem === 'tracker') return { key: 'lens.note.noTracking', retry: true };
+  if (ar.placement !== 'free') return null;
+  return ar.cameraLive ? { key: 'lens.note.noCard' } : { key: 'lens.note.slow' };
+}
+const AR_IDLE = { phase: 'idle', placement: null, reason: null, problem: null, cameraLive: false, countdown: null, trackerState: 'loading', look: 'drag', found: 0 };
 
 // The trackers report errors in English. English readers keep the exact line; other
 // languages get the matching translated line (or a general one).
@@ -55,13 +74,17 @@ function errorText(message) {
 const measure = (name, read, watch = () => []) => (el) => {
   if (!el || typeof ResizeObserver === 'undefined') return undefined;
   const root = el.parentElement;
-  const ro = new ResizeObserver(() => root.style.setProperty(name, `${read(el)}px`));
+  const write = () => root.style.setProperty(name, `${read(el)}px`);
+  write(); // at once too, so nothing overlaps before the first observation
+  const ro = new ResizeObserver(write);
   [el, ...watch(root)].forEach((node) => node && ro.observe(node));
   return () => ro.disconnect();
 };
 const measureTop = measure('--lens-top-h', (el) => el.offsetHeight);
 // The toast hangs under the header, so it is measured again when either one resizes.
 const measureToast = measure('--lens-toast-b', (el) => el.offsetTop + el.offsetHeight, (root) => [root.querySelector('.lens-top')]);
+// The note sits under the header too; hints step down below it.
+const measureNote = measure('--lens-note-b', (el) => el.offsetTop + el.offsetHeight, (root) => [root.querySelector('.lens-top')]);
 
 // Searching viewfinder and the intro thumbnail share the same corner frame.
 function Finder({ className = '', alt = '' }) {
@@ -86,10 +109,11 @@ export default function Lens({ walk = false }) {
   const [mode, setMode] = useState(walk || hashQuery().get('mode') === 'walk' ? 'walk' : 'intro'); // intro | ar | walk
   const [arEngine, setArEngine] = useState(urlEngine() || 'auto');
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState({ state: 'idle' });
-  const [needsTap, setNeedsTap] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const [worldLocked, setWorldLocked] = useState(false);
+  const [status, setStatus] = useState({ state: 'idle' }); // walk mode, or the engine failing to load
+  const [ar, setAr] = useState(AR_IDLE);
+  const arRef = useRef(AR_IDLE);
+  const tapAt = useRef(0); // when the camera was asked for (the street shows within 8 s of it)
+  const [noteHidden, setNoteHidden] = useState(null); // key of the note the reader closed
   const [eraIndex, setEraIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
@@ -128,7 +152,6 @@ export default function Lens({ walk = false }) {
   });
 
   const onLock = useCallback(() => {
-    setLocked(true);
     const { passport: pp, badges: bb, vouchers: vv } = live.current;
     if (pp.has(SPOT_ID)) return;
     pp.collect(SPOT_ID);
@@ -138,10 +161,18 @@ export default function Lens({ walk = false }) {
     if (unlocked && !vv[REWARD_ID]) showToast({ msg: t('lens.toast.reward', { offer: reward.offer }), action: { label: t('lens.toast.seeIt'), to: '/passport' } }, 3300);
   }, [showToast]);
 
-  const onPlacement = useCallback(
-    (placement) => {
-      setWorldLocked(!!engineRef.current?.tracker?.worldTracking);
-      showHints([PLACED[placement] || PLACED.wall, TAP_HINT]);
+  // Engine state: the finder, the note, and hints when the street appears or
+  // moves onto a card found later.
+  const onArState = useCallback(
+    (s) => {
+      const prev = arRef.current;
+      arRef.current = s;
+      setAr(s);
+      const look = LOOK_HINT[s.look] || LOOK_HINT.drag;
+      // Pointing down at a card on a table, the houses rise above the view: say to lift the phone.
+      const up = s.down && s.look !== 'drag' ? ['lens.hint.lookUp'] : [];
+      if (prev.phase === 'searching' && s.phase === 'growing') showHints(s.placement === 'card' ? ['lens.placed.card', ...up, look, TAP_HINT] : [...up, look, TAP_HINT]);
+      else if (s.found > prev.found && prev.placement === 'free') showHints(['lens.note.pinned', TAP_HINT]);
     },
     [showHints],
   );
@@ -185,16 +216,9 @@ export default function Lens({ walk = false }) {
     [enterHouse],
   );
 
-  const startEngine = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    setNeedsTap(false);
-    try {
-      await engine.start();
-    } catch (err) {
-      console.error(err);
-      if (engineRef.current === engine) setStatus((s) => (s.state === 'error' ? s : { state: 'error', message: err?.message }));
-    }
+  // Load the engines while the intro is up (quietly; a failure shows on start).
+  useEffect(() => {
+    loadEngines().catch(() => {});
   }, []);
 
   // Start the engine for the current mode.
@@ -202,14 +226,11 @@ export default function Lens({ walk = false }) {
     if (mode === 'intro') return undefined;
     let dead = false;
     let engine = null;
-    setLocked(false);
-    setNeedsTap(false);
-    setStatus({ state: 'loading' });
     // A disposed engine can still be finishing a camera prompt; ignore it.
     const pick = (hit) => !dead && onPick(hit);
     (async () => {
       try {
-        const m = await import('../lens/engines.js');
+        const m = await loadEngines();
         if (dead) return;
         if (mode === 'walk') {
           engine = await m.createWalkEngine({ container: stageRef.current, onPick: pick, eraIndex: eraIndexRef.current });
@@ -223,15 +244,15 @@ export default function Lens({ walk = false }) {
             container: stageRef.current,
             engine: arEngine,
             eraIndex: eraIndexRef.current,
-            onStatus: (s) => !dead && setStatus(s),
+            startedAt: tapAt.current,
+            onState: (s) => !dead && onArState(s),
             onLock: (p) => !dead && onLock(p),
-            onPlacement: (p) => !dead && onPlacement(p),
             onPick: pick,
           });
           if (dead) return engine.dispose();
           engineRef.current = engine;
-          if (motionNeedsTap() && !(urlEngine() || arEngine).startsWith('sim')) setNeedsTap(true);
-          else await startEngine();
+          setStatus({ state: 'ar' });
+          await engine.start();
         }
       } catch (err) {
         console.error(err);
@@ -245,18 +266,33 @@ export default function Lens({ walk = false }) {
       setDoor(null);
       engine?.dispose();
     };
-  }, [mode, arEngine, attempt, onLock, onPlacement, onPick, startEngine, showHints]);
+  }, [mode, arEngine, attempt, onLock, onArState, onPick, showHints]);
+
+  // ?debug readout (developer tool, English): why the card was or was not found.
+  useEffect(() => {
+    if (mode === 'intro' || !debugWanted()) return undefined;
+    let off = null;
+    let dead = false;
+    import('../lens/debug.js').then(({ mountDebug }) => {
+      if (dead || !stageRef.current) return;
+      off = mountDebug(stageRef.current.parentElement, () => engineRef.current?.debugInfo?.() ?? { mode: live.current.mode, engine: engineRef.current ? 'walk' : 'loading' });
+    });
+    return () => {
+      dead = true;
+      off?.();
+    };
+  }, [mode, attempt]);
 
   useEffect(() => {
     engineRef.current?.setEra(eraIndex);
   }, [eraIndex]);
 
   // Era clock: the street moves back in time every ERA_SECONDS while playing.
-  // It holds while a fact card is open, so the card keeps matching the street.
-  // It also holds while the street is out of sight (card lost, tab hidden).
-  const running = (mode === 'walk' || (mode === 'ar' && locked)) && !door;
-  const cardLost = mode === 'ar' && locked && !worldLocked && status.state === 'lost';
-  const ticking = playing && running && !fact && !cardLost;
+  // It holds while a fact card is open, so the card keeps matching the street,
+  // and while the tab is hidden.
+  const shown = mode === 'ar' && (ar.phase === 'growing' || ar.phase === 'placed');
+  const running = (mode === 'walk' || shown) && !door;
+  const ticking = playing && running && !fact;
   useEffect(() => {
     if (!ticking) return undefined;
     let last = performance.now();
@@ -300,6 +336,11 @@ export default function Lens({ walk = false }) {
     setElapsed(0);
   };
   const startAr = (engine) => {
+    askMotion();
+    tapAt.current = performance.now();
+    arRef.current = AR_IDLE;
+    setAr(AR_IDLE);
+    setNoteHidden(null);
     setStatus({ state: 'loading' });
     setArEngine(engine);
     setAttempt((a) => a + 1);
@@ -316,16 +357,16 @@ export default function Lens({ walk = false }) {
 
   const era = ERAS[eraIndex];
   const progress = (eraIndex + elapsed / ERA_SECONDS) / ERAS.length;
-  const failed = status.state === 'error' && mode !== 'intro';
-  const searching = mode === 'ar' && !locked && !failed;
-  const lost = cardLost && !door;
+  const failed = status.state === 'error' && mode !== 'intro'; // the engine itself did not load
+  const searching = mode === 'ar' && !shown && !failed;
   const demo = (urlEngine() || arEngine).startsWith('sim');
   const chrome = !door; // street controls hide while a door opens and inside
+  const note = failed ? { key: 'lens.error.generic', retry: mode === 'ar' } : mode === 'ar' ? noteFor(ar) : null;
+  const noteOn = chrome && note && noteHidden !== note.key;
 
-  let finderText = t('lens.finder.fit');
-  if (needsTap) finderText = t('lens.finder.tap');
-  else if (status.state === 'loading' || status.state === 'idle') finderText = t('lens.finder.starting');
-  else if (status.state === 'needs-permission') finderText = t('lens.finder.allow');
+  let finderText = t('lens.finder.starting');
+  if (ar.cameraLive) finderText = t('lens.finder.point');
+  else if (ar.trackerState === 'needs-permission' && ar.phase === 'searching') finderText = t('lens.finder.allow');
 
   return (
     <div className={`lens lens-v2${door ? ' is-inside' : ''}`}>
@@ -341,7 +382,7 @@ export default function Lens({ walk = false }) {
             <span>{mode === 'walk' ? t('lens.walking') : demo ? t('lens.demo') : t('lens.street')}</span>
           </div>
           <div className="lens-top-actions">
-            {mode === 'ar' && locked && (
+            {shown && (
               <button type="button" className="icon-btn dark" onClick={replay} aria-label={t('lens.replay')}>
                 <Icon name="refresh" />
               </button>
@@ -365,51 +406,37 @@ export default function Lens({ walk = false }) {
         <div className="lens-finder">
           <Finder className="lens-finder-frame" />
           <p aria-live="polite">{finderText}</p>
-          {needsTap ? (
-            <button type="button" className="btn btn-primary lens-finder-go" onClick={startEngine}>
-              <Icon name="camera" /> {t('lens.finder.start')}
-            </button>
-          ) : (
-            <button type="button" className="btn lens-finder-walk" onClick={goWalk}>
-              <Icon name="street" /> {t('lens.walkInstead')}
-            </button>
+          {ar.countdown != null && ar.phase === 'searching' && (
+            <p className="lens-finder-soon" aria-hidden="true">
+              {t('lens.finder.soon', { n: Math.max(1, ar.countdown) })}
+            </p>
           )}
+          <button type="button" className="btn lens-finder-walk" onClick={goWalk}>
+            <Icon name="street" /> {t('lens.walkInstead')}
+          </button>
         </div>
       )}
 
-      {failed && (
-        <div className="lens-intro">
-          <div className="lens-intro-card lens-error" role="alert">
-            <h2>{t('lens.error.title')}</h2>
-            <p>{errorText(status.message)}</p>
-            <p className="lens-error-note">{t('lens.error.note')}</p>
-            <div className="intro-actions">
-              <button type="button" className="btn btn-primary btn-block" onClick={goWalk}>
-                <Icon name="street" /> {t('lens.walkInstead')}
+      {noteOn && (
+        <div className="lens-note" role="status" ref={measureNote} key={note.key}>
+          <div>
+            <p>{t(note.key)}</p>
+            {note.detail && ar.message && <small>{errorText(ar.message)}</small>}
+            {note.retry && (
+              <button type="button" className="lens-note-retry" onClick={() => startAr(arEngine)}>
+                <Icon name="camera" size={16} /> {t('lens.note.retry')}
               </button>
-              {mode === 'ar' && (
-                <button type="button" className="btn btn-ghost btn-block" onClick={() => startAr(arEngine)}>
-                  <Icon name="refresh" /> {t('lens.error.retry')}
-                </button>
-              )}
-              {!demo && (
-                <button type="button" className="link small" onClick={() => startAr('sim')}>
-                  <Icon name="image" size={16} /> {t('lens.tryDemo')}
-                </button>
-              )}
-            </div>
+            )}
           </div>
+          <button type="button" className="icon-btn small" onClick={() => setNoteHidden(note.key)} aria-label={t('lens.note.dismiss')}>
+            <Icon name="close" size={16} />
+          </button>
         </div>
       )}
 
       {chrome && hint && !fact && (
-        <p className={`lens-pill${toast ? ' lens-pill-low' : ''}`} key={`hint-${hint.id}`} role="status">
+        <p className={`lens-pill${toast ? ' lens-pill-low' : ''}${noteOn ? ' lens-pill-note' : ''}`} key={`hint-${hint.id}`} role="status">
           {hint.text}
-        </p>
-      )}
-      {chrome && lost && !hint && (
-        <p className="lens-pill lens-pill-lost" role="status">
-          {t('lens.hint.lost')}
         </p>
       )}
 

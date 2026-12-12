@@ -7,6 +7,8 @@
 // riderSlot / seatSlot sit at the top of the saddle or cushion (pelvis point),
 // pullerSlot / pusherSlot stand on the ground, gripL / gripR are the hand holds
 // and footL / footR the pedals or footrests (L = the rider's left = +x).
+// footrest is the floor a seated passenger's feet rest on (its userData.pitch
+// is the floor's slope, toes up positive).
 //
 // Era facts: research notes (BiblioAsia 'Wheels of Change', Roots 1433655 for
 // the 1980s museum trishaw at 143 x 113 x 194 cm, Remember Singapore).
@@ -111,7 +113,9 @@ function crankset(root, C, ringColor = CHROME) {
 }
 
 // Roadster bicycle frame at x = x0: wheels r = 0.34 at z = +-0.56, crank at
-// (x0, 0.29, -0.08), saddle top 1.01, grips at x0 +- 0.28.
+// (x0, 0.29, -0.08), saddle top 0.96, grips at x0 +- 0.28. The saddle sits
+// low enough for a 1.63 m rider's foot to stay on the pedal at the bottom of
+// the stroke (with the toes down, as riders pedal).
 function roadster(add, x0, frame) {
   const P = {
     RA: [x0, 0.34, -0.56],
@@ -136,11 +140,11 @@ function roadster(add, x0, frame) {
     );
   }
   // Seat post, saddle with springs, stem and swept-back handlebar.
-  add(CHROME, rod(P.ST, o(P.ST, 0, 0.08, -0.02), 0.012), rod(o(P.HT, 0, 0.03), o(P.HT, 0, 0.08, -0.02), 0.013));
+  add(CHROME, rod(P.ST, o(P.ST, 0, 0.03, -0.02), 0.012), rod(o(P.HT, 0, 0.03), o(P.HT, 0, 0.08, -0.02), 0.013));
   add(CHROME, rod([x0 - 0.27, 0.99, 0.2], [x0 - 0.12, 1.0, 0.33], 0.011), rod([x0 - 0.12, 1.0, 0.33], [x0 + 0.12, 1.0, 0.33], 0.011), rod([x0 + 0.12, 1.0, 0.33], [x0 + 0.27, 0.99, 0.2], 0.011));
   add(TRIM, rod([x0 - 0.275, 0.99, 0.2], [x0 - 0.29, 0.985, 0.12], 0.018), rod([x0 + 0.275, 0.99, 0.2], [x0 + 0.29, 0.985, 0.12], 0.018));
-  add(SADDLE, box(0.17, 0.065, 0.26, { at: [x0, 0.975, -0.3], r: 0.03, taper: { x: 0.9, z: 0.95 } }));
-  add(IRON, rod([x0 - 0.05, 0.94, -0.38], [x0 - 0.05, 0.9, -0.34], 0.012), rod([x0 + 0.05, 0.94, -0.38], [x0 + 0.05, 0.9, -0.34], 0.012));
+  add(SADDLE, box(0.17, 0.065, 0.26, { at: [x0, 0.925, -0.3], r: 0.03, taper: { x: 0.9, z: 0.95 } }));
+  add(IRON, rod([x0 - 0.05, 0.89, -0.38], [x0 - 0.05, 0.85, -0.34], 0.012), rod([x0 + 0.05, 0.89, -0.38], [x0 + 0.05, 0.85, -0.34], 0.012));
   // Mudguards.
   fender(add, frame, { x: x0, y: 0.34, z: -0.56, R: 0.375, tube: 0.012, a0: 0.15, a1: 2.2, widen: 3.2 });
   fender(add, frame, { x: x0, y: 0.34, z: 0.56, R: 0.375, tube: 0.012, a0: 0.9, a1: 2.9, widen: 3.2 });
@@ -202,6 +206,8 @@ export function rickshaw() {
     width: 1.1,
     pullerSlot: slot(root, 0, 0, tipZ - 0.28),
     seatSlot: slot(root, 0, 1.035, zA + 0.02),
+    // Top of the sloping footboard, under the passenger's feet.
+    footrest: Object.assign(slot(root, 0, 0.545 - 0.032, zA + 0.5), { userData: { pitch: -0.12 } }),
     gripL: slot(root, 0.3, 0.81, tipZ - 0.14),
     gripR: slot(root, -0.3, 0.81, tipZ - 0.14),
     dispose: disposer(root),
@@ -252,8 +258,9 @@ export function trishaw() {
     root,
     length: 1.94,
     width: 1.13,
-    riderSlot: slot(root, x0, 1.01, -0.3),
+    riderSlot: slot(root, x0, 0.96, -0.3),
     seatSlot: slot(root, cx, 0.53, -0.42),
+    footrest: slot(root, cx, 0.22, 0.02), // the sidecar's floor
     gripL: slot(root, x0 + 0.28, 0.99, 0.16),
     gripR: slot(root, x0 - 0.28, 0.99, 0.16),
     footL: pedals.pedalL,
@@ -287,7 +294,7 @@ export function bicycle() {
     root,
     length: 1.8,
     width: 0.6,
-    riderSlot: slot(root, 0, 1.01, -0.3),
+    riderSlot: slot(root, 0, 0.96, -0.3),
     gripL: slot(root, 0.28, 0.99, 0.16),
     gripR: slot(root, -0.28, 0.99, 0.16),
     footL: pedals.pedalL,
