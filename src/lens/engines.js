@@ -71,6 +71,112 @@ function tapPicker(canvas, camera, getStreet, onPick) {
   };
 }
 
+// The movement joystick (bottom-left; lens.css hides it on desktops, which
+// walk with the keys). Both engines read stick.x and stick.y (-1..1, y down).
+// Its touches stay its own: they neither look around nor reach the simulator.
+function createStick(container) {
+  const stick = { x: 0, y: 0 };
+  const pad = document.createElement('div');
+  pad.className = 'walk-stick';
+  pad.innerHTML = '<span></span>';
+  pad.setAttribute('aria-hidden', 'true');
+  container.appendChild(pad);
+  const knob = pad.firstChild;
+  let id = null;
+  const move = (e) => {
+    const r = pad.getBoundingClientRect();
+    let px = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    let py = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    const m = Math.hypot(px, py);
+    if (m > 1) {
+      px /= m;
+      py /= m;
+    }
+    stick.x = px;
+    stick.y = py;
+    knob.style.transform = `translate(${px * 28}px, ${py * 28}px)`;
+  };
+  const down = (e) => {
+    e.stopPropagation();
+    id = e.pointerId;
+    try {
+      pad.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* the pointer already went away: the stick still follows this press */
+    }
+    move(e);
+  };
+  const over = (e) => {
+    if (e.pointerId !== id) return;
+    e.stopPropagation();
+    move(e);
+  };
+  const end = (e) => {
+    if (e && e.pointerId !== id) return;
+    id = null;
+    stick.x = stick.y = 0;
+    knob.style.transform = '';
+  };
+  pad.addEventListener('pointerdown', down);
+  pad.addEventListener('pointermove', over);
+  pad.addEventListener('pointerup', end);
+  pad.addEventListener('pointercancel', end);
+  return {
+    stick,
+    // Hidden: no movement, and a held stick lets go.
+    show(on) {
+      const d = on ? '' : 'none';
+      if (pad.style.display === d) return;
+      pad.style.display = d;
+      if (!on) end();
+    },
+    dispose() {
+      pad.remove();
+    },
+  };
+}
+
+// WASD and the arrow keys (Shift to hurry), ignored while typing or on a slider.
+const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
+function moveKeys() {
+  const keys = new Set();
+  const onKey = (e) => {
+    if (e.target.closest?.('input, textarea, select')) return;
+    const k = e.key.toLowerCase();
+    if (!MOVE_KEYS.includes(k)) return;
+    if (e.type === 'keydown') keys.add(k);
+    else keys.delete(k);
+  };
+  const onBlur = () => keys.clear();
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKey);
+  window.addEventListener('blur', onBlur);
+  return {
+    keys,
+    dispose() {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
+    },
+  };
+}
+
+// Stick and keys together: { mx (right), my (forward), m (0..1), speed (m/s) }.
+const WALK_SPEED = 1.4;
+function moveInput(stick, keys, out) {
+  let mx = stick.x;
+  let my = -stick.y;
+  if (keys.has('w') || keys.has('arrowup')) my += 1;
+  if (keys.has('s') || keys.has('arrowdown')) my -= 1;
+  if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+  if (keys.has('d') || keys.has('arrowright')) mx += 1;
+  out.mx = mx;
+  out.my = my;
+  out.m = Math.min(1, Math.hypot(mx, my));
+  out.speed = out.m * WALK_SPEED * (keys.has('shift') ? 2 : 1);
+  return out;
+}
+
 // OutlineEffect renders its first pass with renderer.autoClear = effect.autoClear,
 // which it never sets, so nothing is cleared between frames. Leftover depth
 // then hides parts of the next frame and people flash as pale ghosts (seen
@@ -88,11 +194,12 @@ function lightFor(lights, dusk) {
   lights.dir.color.copy(DAY_SUN).lerp(DUSK_SUN, dusk);
 }
 
-// Sky without a camera: a vertical gradient behind a transparent canvas that
-// eases to each era's colours (and to dusk), plus a haze of the same colour.
-// CSS keeps the era change smooth without re-uploading a texture every frame.
-// on(false) clears it for the camera feed; the haze then moves out of reach.
-function makeSky(canvas, scene, street, eraIndex) {
+// Sky without a camera: a vertical gradient (on `el`, behind the transparent
+// canvas) that eases to each era's colours (and to dusk), plus a haze of the
+// same colour. CSS keeps the era change smooth without re-uploading a texture
+// every frame. on(level): 1 full sky, 0 cleared for the camera feed (the haze
+// moves out of reach); in between (the Lens's blend) the haze thins out.
+function makeSky(el, scene, street, eraIndex) {
   const fog = new THREE.Fog(new THREE.Color(), 9, 25);
   scene.fog = fog;
   const skyTop = new THREE.Color(ERAS[eraIndex].sky[0]);
@@ -107,7 +214,7 @@ function makeSky(canvas, scene, street, eraIndex) {
   let parsedEra = null;
   let lastTop = -1;
   let lastLow = -1;
-  let shown = true;
+  let level = 1;
   function step(dt) {
     const e = street.era;
     const d = street.dusk;
@@ -131,30 +238,40 @@ function makeSky(canvas, scene, street, eraIndex) {
     lerpOklab(skyLow, skyLow, wantLow, k);
     // The haze keeps most of the day colour so dusk never greys the street.
     fog.color.copy(eraLow).lerp(skyLow, 0.4);
-    if (!shown) return;
+    if (!(level > 0)) return;
     const top = skyTop.getHex();
     const low = skyLow.getHex();
     if (top === lastTop && low === lastLow) return;
     lastTop = top;
     lastLow = low;
     // The ground meets the sky at about mid-screen; below that the sky is never seen.
-    canvas.style.background = `linear-gradient(#${skyTop.getHexString()}, #${skyLow.getHexString()} 60%)`;
+    el.style.background = `linear-gradient(#${skyTop.getHexString()}, #${skyLow.getHexString()} 60%)`;
   }
   step(-1);
   return {
     step,
     get visible() {
-      return shown;
+      return level > 0;
+    },
+    get level() {
+      return level;
     },
     on(show) {
-      if (show === shown) return;
-      shown = show;
-      // Without the sky the haze would tint the street against the camera picture.
-      fog.near = show ? 9 : 1e4;
-      fog.far = show ? 25 : 2e4;
-      lastTop = -1;
-      if (!show) canvas.style.background = 'transparent';
-      else step(0);
+      const k = show === true ? 1 : show === false ? 0 : Math.max(0, Math.min(1, show));
+      if (k === level) return;
+      const was = level > 0;
+      level = k;
+      // Without the sky the haze would tint the street against the camera
+      // picture; with some of it, a thinner haze.
+      fog.near = k > 0 ? 9 / k : 1e4;
+      fog.far = k > 0 ? 25 / k : 2e4;
+      if (!(k > 0)) {
+        lastTop = -1;
+        el.style.background = 'transparent';
+      } else if (!was) {
+        lastTop = -1;
+        step(0);
+      }
     },
   };
 }
@@ -231,9 +348,19 @@ const UP = new THREE.Vector3(0, 1, 0);
 // has loaded (8th Wall is 6.5 MB) and the street never waits for it.
 // onState(snapshot) runs whenever the Lens UI should change (see `snap`),
 // onLock() when the card or facade is first found (the stamp).
-export async function createArEngine({ container, engine = 'auto', eraIndex = 0, startedAt = 0, onState = () => {}, onLock = () => {}, onPick = () => {} }) {
+// blend (0..1): how much of the era's sky covers the camera picture behind
+// the street once it stands (the Lens's Camera / Old street slider).
+export async function createArEngine({ container, engine = 'auto', eraIndex = 0, startedAt = 0, blend = 0, onState = () => {}, onLock = () => {}, onPick = () => {} }) {
   const phone = window.matchMedia?.('(pointer: coarse)').matches;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The virtual backdrop (sky) sits between the camera feed (the trackers
+  // prepend theirs) and the street's canvas.
+  const backdrop = document.createElement('div');
+  backdrop.className = 'lens-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+  backdrop.style.opacity = '0';
+  container.appendChild(backdrop);
+  let blendLevel = Math.max(0, Math.min(1, +blend || 0));
   const canvas = overlayCanvas(container);
   const { renderer, effect } = createRenderer(canvas, { alpha: true });
   clearEachFrame(effect);
@@ -256,10 +383,16 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
   holder.add(lights.dir, lights.dir.target);
   const street = createStreet({ layout: 'walk', eraIndex, quality: phone ? 'low' : 'high' });
   holder.add(street.root);
-  const sky = makeSky(canvas, scene, street, eraIndex);
+  const sky = makeSky(backdrop, scene, street, eraIndex);
   sky.on(false);
   const camera = new THREE.PerspectiveCamera(60, 1, NEAR_M, FAR_M);
   camera.matrixAutoUpdate = false;
+  // The stick (and WASD) moves the viewer through the standing street.
+  const pad = createStick(container);
+  pad.show(false);
+  const moves = moveKeys();
+  const input = {};
+  let parked = false; // a door is open
 
   // ---- what the Lens UI shows (onState gets a copy when anything changes).
   const snap = {
@@ -327,6 +460,8 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       tracker = t;
       resize();
       await t.start();
+      // The street already stands (it did not wait for the tracker): the simulator's phone lifts now.
+      if (!disposed && my === trackerTry && (snap.phase === 'growing' || snap.phase === 'placed')) t.lift?.();
     } catch (err) {
       console.error(err);
       if (!disposed && my === trackerTry) fail(err?.message);
@@ -461,6 +596,51 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
   const tmpV = {};
   const toFacade = new THREE.Vector3();
 
+  // Where the stick has taken the viewer: an offset in street metres from
+  // where the phone itself stands (6DoF: on top of real walking). It lives in
+  // the street's frame, so a re-anchor carries it along. A new placement or
+  // Replay starts from zero; moving onto a card found later fades it out
+  // during the move.
+  const walkOff = { x: 0, z: 0 };
+  const walkFade = { on: false, x: 0, z: 0 };
+  const walkTo = { x: 0, z: 0 };
+  const viewSt = {};
+  function resetWalk() {
+    walkOff.x = walkOff.z = 0;
+    walkFade.on = false;
+  }
+  function stepWalk(dt) {
+    if (snap.phase !== 'placed' || anim.on || parked) return;
+    const { mx, my, m } = moveInput(pad.stick, moves.keys, input);
+    if (m < 0.01) return;
+    // Forward is where the phone faces, flat on the ground, in street axes
+    // (street -z is heading 0: forward (-sin h, -cos h), right (cos h, -sin h)).
+    const h = PL.cameraHeading(camFwd, camUp) - P.yaw;
+    const fx = -Math.sin(h) * my + Math.cos(h) * mx;
+    const fz = -Math.cos(h) * my - Math.sin(h) * mx;
+    const len = Math.hypot(fx, fz) || 1;
+    const d = (input.speed * dt) / P.s;
+    PL.worldToStreet(P, camPos.x, camPos.y, camPos.z, viewSt);
+    walkTo.x = viewSt.x + walkOff.x + (fx / len) * d;
+    walkTo.z = viewSt.z + walkOff.z + (fz / len) * d;
+    // The same bounds as walk mode: the road and pavements, never into a
+    // front yard or a house, and around lamps, trees, stalls, cars and people.
+    street.collide(walkTo, 0.3);
+    walkOff.x = walkTo.x - viewSt.x;
+    walkOff.z = walkTo.z - viewSt.z;
+  }
+  // The rendering (and tap) camera stands where the stick took the viewer.
+  // Everything else (placement, the card) works from the phone's own pose.
+  function applyWalk() {
+    if (!walkOff.x && !walkOff.z) return;
+    const c = Math.cos(P.yaw) * P.s;
+    const sn = Math.sin(P.yaw) * P.s;
+    const e = camera.matrixWorld.elements;
+    e[12] += c * walkOff.x + sn * walkOff.z;
+    e[14] += -sn * walkOff.x + c * walkOff.z;
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  }
+
   // 6DoF: metres per tracker unit. 8th Wall's SLAM units are metres only when
   // the phone started about 1.45 m above the surface SLAM took as its ground;
   // over a card on a table that is the table and a unit is about 0.3-0.5 m.
@@ -523,7 +703,11 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
 
   // ---- the card, in the current frame (metres), filtered ------------------
   function readCard(st, now) {
-    if (!st || !trackerLive || !st.target.visible) return false;
+    // A tracker may say its card pose is not trustworthy yet (target.stable
+    // false: 8th Wall's first seconds). Such poses are not read at all, so the
+    // filter and the remembered card only ever hold placeable poses. Trackers
+    // that do not say (undefined) are trusted.
+    if (!st || !trackerLive || !st.target.visible || st.target.stable === false) return false;
     if (snap.dof === 6) {
       cardM.copy(st.target.matrix);
       const e = cardM.elements;
@@ -592,6 +776,7 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       set('phase', 'placed');
     }
     anim.on = false;
+    if (walkFade.on) resetWalk();
     growPlane.normal.copy(UP);
     growPlane.constant = 1e6;
   }
@@ -604,8 +789,11 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
     set('reason', 'card');
     set('kind', cardKind);
     set('found', snap.found + 1);
+    resetWalk();
     beginGrow(now);
     onLock(cardKind);
+    // The simulator's virtual phone then lifts up to look along the street, as a person would.
+    tracker?.lift?.();
   }
   function placeFree(reason, now) {
     lifeFree(animTo);
@@ -613,7 +801,9 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
     cardRel = null;
     set('placement', 'free');
     set('reason', reason);
+    resetWalk();
     beginGrow(now);
+    tracker?.lift?.();
   }
 
   // Placed: follow the card when it is in view (see the DRIFT and REALIGN limits).
@@ -623,12 +813,17 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       // Found after a free placement: move onto it.
       lifeForCard(animTo);
       beginAnchor(now);
+      // The viewer goes back to where the phone stands, along with the move.
+      walkFade.on = !!(walkOff.x || walkOff.z);
+      walkFade.x = walkOff.x;
+      walkFade.z = walkOff.z;
       rememberCardRel();
       set('placement', 'card');
       set('reason', `found after ${snap.reason}`);
       set('kind', cardKind);
       set('found', snap.found + 1);
       onLock(cardKind);
+      tracker?.lift?.();
       return;
     }
     let far = false;
@@ -684,6 +879,7 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
 
   // ---- frame -------------------------------------------------------------
   let lastSt = null;
+  let shownLevel = 0;
   let fpsDt = 1 / 60;
   let t = 0;
   const runner = loop((dt, now) => {
@@ -714,16 +910,18 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
     else if (rescaled) reframe(true);
     frameKey = key;
 
-    const seen = readCard(st, now);
-    if (!seen && st && !st.target.visible) cardFilter.reset();
+    // Only a found, stable card pose counts (see readCard); until then the 3 s
+    // free placement still applies.
+    const trusted = readCard(st, now);
+    if (!trusted && st) cardFilter.reset();
 
     if (snap.phase === 'searching') {
       const left = PL.searchLeft(now, startAt, liveAt);
       set('countdown', Math.ceil(left / 1000));
-      if (seen) placeOnCard(now);
+      if (trusted) placeOnCard(now);
       else if (snap.problem) placeFree(snap.problem, now);
       else if (left <= 0) placeFree(liveAt ? 'timeout' : 'slow', now);
-    } else if (seen && (snap.phase === 'placed' || (snap.phase === 'growing' && !anim.on))) followCard(now);
+    } else if (trusted && (snap.phase === 'placed' || (snap.phase === 'growing' && !anim.on))) followCard(now);
 
     // Animate the grow or a re-anchor.
     if (anim.on) {
@@ -732,6 +930,11 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
         feet.set(camPos.x, floorY(lastSt), camPos.z);
         PL.viewerAnchored(feet, animFrom.yaw + PL.angleDiff(animTo.yaw, animFrom.yaw) * PL.easeTravel(k), LENS_VIEW, P);
       } else PL.blendPlacement(animFrom, animTo, PL.easeTravel(k), P);
+      if (walkFade.on) {
+        const left = 1 - PL.easeTravel(k);
+        walkOff.x = walkFade.x * left;
+        walkOff.z = walkFade.z * left;
+      }
       if (anim.kind === 'grow') {
         street.grow(k);
         PL.streetToWorld(P, LENS_VIEW.x, 0, growViewZ, tmpV);
@@ -741,6 +944,9 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       }
       if (k >= 1) finishAnim();
     }
+    pad.show(snap.phase === 'placed');
+    stepWalk(dt);
+    applyWalk();
     if (holder.visible) {
       PL.placementElements(P, holder.matrix.elements);
       holder.matrixWorldNeedsUpdate = true;
@@ -748,13 +954,20 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       if (snap.phase === 'placed') {
         if (snap.dof === 6) {
           PL.worldToStreet(P, camPos.x, camPos.y, camPos.z, tmpV);
-          street.setViewer(tmpV.x, tmpV.z);
-        } else street.setViewer(LENS_VIEW.x, LENS_VIEW.z);
+          street.setViewer(tmpV.x + walkOff.x, tmpV.z + walkOff.z);
+        } else street.setViewer(LENS_VIEW.x + walkOff.x, LENS_VIEW.z + walkOff.z);
       }
       street.update(dt, t);
       lightFor(lights, street.dusk);
     }
-    sky.on(holder.visible && !live);
+    // The backdrop: none while searching; the blend over a live camera; all
+    // sky without one.
+    const level = holder.visible ? (live ? blendLevel : 1) : 0;
+    sky.on(level);
+    if (level !== shownLevel) {
+      shownLevel = level;
+      backdrop.style.opacity = String(level);
+    }
     sky.step(dt);
 
     // Below about 30 degrees down the houses are out of view (hysteresis: 25).
@@ -804,16 +1017,24 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       if (snap.phase !== 'placed' && snap.phase !== 'growing') return;
       const now = performance.now();
       if (anim.on) finishAnim();
+      // Back to where the phone stands, then grow again.
+      resetWalk();
       PL.copyPlacement(animTo, P);
       if (snap.placement === 'card' && cardKnown) PL.miniAtCard(card, cardKind, P.yaw, animFrom);
       else PL.miniInFront(camPos, P.yaw, floorY(lastSt), animFrom);
       beginGrow(now);
     },
     openDoor(house) {
+      parked = true;
       return street.openDoor(house);
     },
     closeDoor(house) {
+      parked = false;
       street.closeDoor(house);
+    },
+    // 0..1: how much of the era's sky covers the camera picture (0: none).
+    setBlend(v) {
+      blendLevel = Math.max(0, Math.min(1, +v || 0));
     },
     get placement() {
       return snap.placement;
@@ -841,7 +1062,8 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
         dof: `${snap.dof}DoF ${frameKey}${snap.dof === 6 ? ` ${mpu.toFixed(2)} m/unit` : ''}`,
         look: `heading ${Math.round((PL.cameraHeading(camFwd, camUp) * 180) / Math.PI)} deg, pitch ${Math.round((Math.asin(Math.max(-1, Math.min(1, camFwd.y))) * 180) / Math.PI)} deg (${snap.look})`,
         camera: own ? `own ${own.live ? 'live' : own.failed ? 'failed ' + own.failed : 'opening'}` : trackerLive ? 'tracker live' : 'not live',
-        sky: sky.visible ? 'on' : 'off',
+        sky: sky.visible ? `on ${Math.round(sky.level * 100)}% (blend ${Math.round(blendLevel * 100)}%)` : `off (blend ${Math.round(blendLevel * 100)}%)`,
+        stick: `offset x=${walkOff.x.toFixed(2)} z=${walkOff.z.toFixed(2)} m${parked ? ' (door open)' : ''}`,
       };
       if (holder.visible) {
         PL.streetToWorld(P, 0, 0, 0, tmpV);
@@ -869,6 +1091,9 @@ export async function createArEngine({ container, engine = 'auto', eraIndex = 0,
       window.removeEventListener('pointermove', onDragMove);
       window.removeEventListener('pointerup', onDragUp);
       window.removeEventListener('pointercancel', onDragUp);
+      pad.dispose();
+      moves.dispose();
+      backdrop.remove();
       gyro?.stop();
       trackerTry++;
       tracker?.dispose();
@@ -905,8 +1130,6 @@ export async function createWalkEngine({ container, onPick = () => {}, eraIndex 
   // At yaw 0 the camera looks down -z; forward = (sin yaw, -cos yaw).
   const me = { x: -4.5, z: FAR_KERB_Z + 0.75, yaw: 0.42, pitch: -0.05, bob: 0 };
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const keys = new Set();
-  const stick = { x: 0, y: 0 };
   let glide = null; // camera move to or from a doorway
   let parked = false; // controls off while looking in at a door
   let back = null; // where to step out to after a door
@@ -918,41 +1141,11 @@ export async function createWalkEngine({ container, onPick = () => {}, eraIndex 
   }
 
   // Joystick (bottom-left) for touch; drag anywhere else to look.
-  const pad = document.createElement('div');
-  pad.className = 'walk-stick';
-  pad.innerHTML = '<span></span>';
-  pad.setAttribute('aria-hidden', 'true');
-  container.appendChild(pad);
-  const knob = pad.firstChild;
-  let padId = null;
-  const padMove = (e) => {
-    const r = pad.getBoundingClientRect();
-    let px = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    let py = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    const m = Math.hypot(px, py);
-    if (m > 1) {
-      px /= m;
-      py /= m;
-    }
-    stick.x = px;
-    stick.y = py;
-    knob.style.transform = `translate(${px * 28}px, ${py * 28}px)`;
-  };
-  const padDown = (e) => {
-    padId = e.pointerId;
-    pad.setPointerCapture(e.pointerId);
-    padMove(e);
-  };
-  const padOver = (e) => e.pointerId === padId && padMove(e);
-  const padEnd = () => {
-    padId = null;
-    stick.x = stick.y = 0;
-    knob.style.transform = '';
-  };
-  pad.addEventListener('pointerdown', padDown);
-  pad.addEventListener('pointermove', padOver);
-  pad.addEventListener('pointerup', padEnd);
-  pad.addEventListener('pointercancel', padEnd);
+  const pad = createStick(container);
+  const { stick } = pad;
+  const moves = moveKeys();
+  const { keys } = moves;
+  const input = {};
 
   let look = null;
   const onDown = (e) => (look = { id: e.pointerId, x: e.clientX, y: e.clientY });
@@ -967,18 +1160,6 @@ export async function createWalkEngine({ container, onPick = () => {}, eraIndex 
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
-  const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
-  const onKey = (e) => {
-    if (e.target.closest?.('input, textarea')) return;
-    const k = e.key.toLowerCase();
-    if (!MOVE_KEYS.includes(k)) return;
-    if (e.type === 'keydown') keys.add(k);
-    else keys.delete(k);
-  };
-  const onBlur = () => keys.clear();
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKey);
-  window.addEventListener('blur', onBlur);
   const offPick = tapPicker(canvas, camera, () => street, onPick);
 
   function resize() {
@@ -1011,20 +1192,14 @@ export async function createWalkEngine({ container, onPick = () => {}, eraIndex 
         done();
       }
     } else if (!parked) {
-      let mx = stick.x;
-      let my = -stick.y;
-      if (keys.has('w') || keys.has('arrowup')) my += 1;
-      if (keys.has('s') || keys.has('arrowdown')) my -= 1;
-      if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) mx += 1;
-      const m = Math.min(1, Math.hypot(mx, my));
+      const { mx, my, m } = moveInput(stick, keys, input);
       if (m > 0.01) {
         const s = Math.sin(me.yaw);
         const c = Math.cos(me.yaw);
         const fx = s * my + c * mx;
         const fz = -c * my + s * mx;
         const len = Math.hypot(fx, fz) || 1;
-        speed = m * (keys.has('shift') ? 2.8 : 1.4);
+        speed = input.speed;
         want.x = me.x + (fx / len) * speed * dt;
         want.z = me.z + (fz / len) * speed * dt;
         // Slide along houses, walls, lamps, trees, stalls, cars and people.
@@ -1081,13 +1256,11 @@ export async function createWalkEngine({ container, onPick = () => {}, eraIndex 
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
-      window.removeEventListener('blur', onBlur);
+      moves.dispose();
       street.dispose();
       renderer.dispose();
       canvas.remove();
-      pad.remove();
+      pad.dispose();
     },
   };
 }

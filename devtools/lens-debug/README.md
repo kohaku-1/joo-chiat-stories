@@ -38,7 +38,11 @@ window.__probe(); // tracker state, matrices, street position relative to the ca
 For 8th Wall the readout also has `grounded` (detections moved onto the SLAM ground: 8th Wall
 reports the card below the floor until SLAM knows the depth) and the MindAR finder's state
 (`finder`: idle, loading, looking, done, off or failed; `finderFound`; `finderScale`: ground or
-assumed). The finder runs MindAR on 8th Wall's own camera picture when 8th Wall has not found the
+assumed). `stable` is `frame().target.stable`: whether the pose may be placed on (`poseGate` in
+`src/ar/tracker.js`); `pose` says why not (`depth unknown`: 8th Wall's placeholder pose, exactly 1.638
+units wide, before SLAM knows the depth; `below floor`; `scale`; `settling`), `scaleEstimate` is the
+metres per world unit the current pose implies and `rawWidth` the width 8th Wall reported when
+`groundCard` changed it. The finder runs MindAR on 8th Wall's own camera picture when 8th Wall has not found the
 card 1.5 s after the camera went live; `?finder=0` turns it off.
 
 ## cdp.mjs, run-mindar.mjs, run8w-lens.mjs, run8w-views.mjs: headless Chrome drivers

@@ -1151,7 +1151,14 @@ export function createPerson(specOrPresetName, { seed = 0 } = {}) {
         const x = -D.shX * 0.55;
         const y = D.T * 0.8;
         const r = prof.at(y) * 0.74 + 0.012;
-        const arc = torus(r, 0.016, 4, 8, PI).rotateY(PI / 2).scale(2.4, 1, 1).translate(x, y, 0);
+        // The arc lies on the shoulder: flattened to just clear the chest
+        // under it instead of standing up off it like a hoop.
+        let sy = 0.2;
+        for (let z = -0.9 * r; z <= 0.9 * r; z += 0.1 * r) {
+          const top = chestTop(chest, x, z);
+          if (Number.isFinite(top)) sy = Math.max(sy, (top + 0.016 - y) / Math.sqrt(r * r - z * z));
+        }
+        const arc = torus(r, 0.016, 4, 8, PI).rotateY(PI / 2).scale(2.4, Math.min(1, sy), 1).translate(x, y, 0);
         const hang = (z) => sphere(1, 6, 4, { scale: [0.038, 0.11, 0.016], at: [x, y - 0.08, z] });
         return merge([arc, hang(r), hang(-r)]);
       }), toon(val), 'towel');
@@ -1910,13 +1917,20 @@ const ACTIONS = {
     gait: 'walk',
     enter(c, tool) {
       const p = tool('pole', c.chest);
-      p.position.set(-c.D.shX * 0.75, c.D.T + 0.02, 0.0);
+      // Out on the right shoulder, clear of the jaw (a child's head is wide
+      // for its shoulders), resting on the shoulder or the towel folded over
+      // it: the highest point of the chest's own meshes under the pole, plus
+      // the pole's radius (0.018) and a few mm for its flex.
+      const x = -Math.max(c.D.shX * 0.75, c.D.Rh * 0.5 + 0.035);
+      let top = -Infinity;
+      for (let z = -0.16; z <= 0.16; z += 0.02) top = Math.max(top, chestTop(c.chest, x, z));
+      p.position.set(x, (Number.isFinite(top) ? top : c.D.T) + 0.022, 0.0);
     },
     eval(c, P, at, t, speed) {
-      const { D } = c;
       gait(c, P, speed, 'walk', at, t, { lean: 0.06 });
       P[CZ] = 0.06;
-      handTo(c, P, 1, -D.shX * 0.75, D.T - 0.02, 0.32, true, 0.6);
+      const p = c.tools.get('pole');
+      handTo(c, P, 1, p ? p.position.x : -c.D.shX * 0.75, p ? p.position.y - 0.04 : c.D.T - 0.02, 0.32, true, 0.6);
     },
     props(c) {
       const p = c.tools.get('pole');
@@ -1930,13 +1944,19 @@ const ACTIONS = {
   carry: {
     gait: 'walk',
     enter(c, tool) {
+      // A child carries a smaller box (kidScale), its back kept off the chest.
+      const k = kidScale(c.D);
       const b = tool('box', c.chest);
-      b.position.set(0, c.D.T - 0.24 * c.D.hs, 0.22 * c.D.ws + 0.12);
+      b.scale.setScalar(k);
+      b.position.set(0, c.D.T - 0.24 * c.D.hs, 0.22 * c.D.ws - 0.04 + 0.16 * k);
     },
     eval(c, P, at, t, speed) {
       const { D } = c;
       gait(c, P, speed, 'walk', at, t, { lean: -0.05 });
-      for (let side = 0; side < 2; side++) handTo(c, P, side, (side ? -1 : 1) * 0.2, D.T - 0.26 * D.hs, 0.26 * D.ws + 0.1, true, 0.7);
+      // Palms flat on the box's sides (0.21 out, less for a child): the hand
+      // and forearm stay outside it rather than sinking into the cardboard.
+      const k = kidScale(D);
+      for (let side = 0; side < 2; side++) handTo(c, P, side, (side ? -1 : 1) * (0.21 * k + 0.036 * D.ws), D.T - 0.26 * D.hs, 0.26 * D.ws - 0.04 + 0.14 * k, true, 0.7);
     },
   },
   photo: {
@@ -2061,7 +2081,10 @@ const ACTIONS = {
       P[HX] = sx * 0.06;
       stand(c, P, 1.35, 0.06, -0.08);
       broomPoint(c, sx, 0.88, tmpA);
-      handTo(c, P, 0, tmpA.x, tmpA.y, tmpA.z, false, 0.9);
+      // The top hand's forearm lines up with the handle, so the fist sits
+      // beside it (the handle in the fingers) rather than threading it
+      // through the wrist.
+      handTo(c, P, 0, tmpA.x + GRIP_OFF, tmpA.y, tmpA.z, false, 0.9);
       broomPoint(c, sx, 0.55, tmpA);
       handTo(c, P, 1, tmpA.x, tmpA.y, tmpA.z, false, 0.6);
     },
@@ -2233,6 +2256,9 @@ function photoPos(c, k, out) {
 // (f = 1), which stays out in front of the chest; the head lands wherever the
 // handle reaches.
 const kidScale = (D) => Math.min(1, D.hs / 0.92);
+// How far the top hand sits beside the broom handle (see sweep): the handle
+// still runs through the fingers (hand radius about 3 cm).
+const GRIP_OFF = 0.03;
 function broomPoint(c, sx, f, out) {
   const { D } = c;
   const len = 1.2 * kidScale(D);
@@ -2241,6 +2267,34 @@ function broomPoint(c, sx, f, out) {
   const ez = 0.28 * D.hs;
   const hz = ez + Math.sqrt(Math.max(0.01, len * len - ey * ey - (ex - sx) ** 2));
   return out.set(mix(sx, ex, f), mix(0, ey, f), mix(hz, ez, f));
+}
+// The highest point of the chest's own meshes (body, towel, collar; not what
+// it holds) on the vertical line through (x, z) in the chest's frame, or
+// -Infinity if the line misses them. Their geometry is in the chest frame.
+export function chestTop(chest, x, z) {
+  let top = -Infinity;
+  for (const m of chest.children) {
+    if (!m.isMesh || m.userData.tool) continue;
+    const pos = m.geometry.attributes.position;
+    const idx = m.geometry.index;
+    const n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i += 3) {
+      const a = idx ? idx.getX(i) : i;
+      const b = idx ? idx.getX(i + 1) : i + 1;
+      const d = idx ? idx.getX(i + 2) : i + 2;
+      const ax = pos.getX(a), az = pos.getZ(a);
+      const bx = pos.getX(b) - ax, bz = pos.getZ(b) - az;
+      const cx = pos.getX(d) - ax, cz = pos.getZ(d) - az;
+      const det = bx * cz - bz * cx;
+      if (Math.abs(det) < 1e-12) continue;
+      const px = x - ax, pz = z - az;
+      const u = (px * cz - pz * cx) / det;
+      const v = (bx * pz - bz * px) / det;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      top = Math.max(top, pos.getY(a) + u * (pos.getY(b) - pos.getY(a)) + v * (pos.getY(d) - pos.getY(a)));
+    }
+  }
+  return top;
 }
 function rollerY(c, at) {
   const u = (Math.sin(at * 2.1) + 1) / 2;

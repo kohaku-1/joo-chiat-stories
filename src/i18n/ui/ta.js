@@ -287,6 +287,13 @@ export default {
   'lens.note.pinned': 'அட்டை கிடைத்தது: தெரு அதன் மீது நகர்கிறது',
   'lens.note.retry': 'கேமராவை மீண்டும் முயலுங்கள்',
   'lens.note.dismiss': 'இந்தக் குறிப்பை மறை',
+  'lens.hint.pad': 'தெருவில் நடக்கப் பேடைப் பயன்படுத்துங்கள்',
+  'lens.hint.keys': 'WASD அல்லது அம்புக்குறி விசைகளால் தெருவில் நடங்கள்',
+  'lens.blend.button': 'கேமராவையும் பழைய தெருவையும் கலக்கவும் (பழைய தெரு {n}%)',
+  'lens.blend.title': 'கேமராவின் மேல் பழைய தெரு',
+  'lens.blend.camera': 'கேமரா',
+  'lens.blend.street': 'பழைய தெரு',
+  'lens.blend.value': 'பழைய தெரு {n}%',
 
   // Era bar (Lens)
   'erabar.group': 'காலகட்டங்கள்',

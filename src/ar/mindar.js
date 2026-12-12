@@ -418,6 +418,8 @@ export async function createMindarTracker({ container, onStatus = () => {}, sour
       }
       if (dims[0]) coverProjection(state.projection, focalFor(dims[0], dims[1]), dims[0], dims[1], view[0], view[1]);
       state.up = orientation?.up ?? null;
+      // No world to check the pose against: a found target is placeable.
+      state.target.stable = state.target.visible;
       return state;
     },
 

@@ -135,8 +135,30 @@ html:lang(ta) .lens-v2 .lens-top:has(.lens-top-actions > :nth-child(2)) .lens-ti
 /* A door is opening or the family home is open: the street sits still behind. */
 .lens-v2.is-inside .walk-stick { visibility: hidden; }
 
+/* The virtual backdrop (the era's sky) between the camera picture and the street;
+   the engine sets its opacity from the blend. */
+.lens-backdrop { position: absolute; inset: 0; pointer-events: none; }
+
+/* Camera / Old street blend: a small button bottom-right (across from the stick)
+   with its slider above it. The panel stays clear of the stick at 375px. */
+.lens-blend {
+  position: absolute; right: calc(env(safe-area-inset-right, 0px) + 20px); bottom: calc(var(--safe-b, 0px) + 154px); z-index: 10;
+  display: grid; justify-items: end; gap: 8px;
+}
+.lens-blend-btn.is-on { color: var(--gold); }
+.lens-blend-panel {
+  width: min(240px, calc(100vw - 148px)); box-sizing: border-box; padding: 10px 14px 6px; border-radius: 16px; color: #fff;
+  background: rgba(22, 15, 18, 0.7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.18);
+  animation: pill-in 320ms var(--ease-enter) both;
+}
+.lens-blend-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+.lens-blend-head output { font-variant-numeric: tabular-nums; }
+.lens-blend-panel input[type='range'] { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.lens-blend-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: -6px; font-size: 0.75rem; line-height: 1.3; opacity: 0.85; }
+.lens-blend-ends span:last-child { text-align: end; }
+
 @media (prefers-reduced-motion: reduce) {
-  .lens-fact, .lens-pill, .lens-note, .lens-finder-frame i { animation: none; }
+  .lens-fact, .lens-pill, .lens-note, .lens-finder-frame i, .lens-blend-panel { animation: none; }
   .lens-pill-low { transition: none; }
   .lens-v2 .toast, .lens-v2 .toast:has(.toast-action) { animation: none; }
 }
