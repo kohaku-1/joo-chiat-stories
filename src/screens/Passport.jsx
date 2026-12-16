@@ -57,7 +57,7 @@ export default function Passport() {
       <TopBar title={t('passport.title')} settings />
 
       <section className="section first">
-        <div className={`pass-card gold ${collectedAt ? '' : 'unclaimed'}`}>
+        <div className={`pass-card gold ${collectedAt ? '' : 'unclaimed'}`} data-tour="pass">
           <div className="pass-row">
             <div className="pass-brand">
               <img src={LOGO_URL} alt="" />
@@ -173,7 +173,7 @@ export default function Passport() {
       </section>
 
       <section className="section">
-        <div className="callout soft">
+        <div className="callout soft" data-tour="hunt">
           <Icon name="sparkle" />
           <div>
             <b>{t('passport.hunt.title')}</b>
