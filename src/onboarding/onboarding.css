@@ -1,8 +1,8 @@
-/* First-visit tour (src/onboarding/Tutorial.jsx). The overlay catches every tap, and the
-   spotlight's huge shadow is the dim, so its hole always lines up with the target. */
+/* First-visit tour (src/onboarding/Tutorial.jsx).*/
 .tour {
   position: fixed; inset: 0; z-index: 100;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  view-transition-name: tour;
 }
 
 .tour-spot {
@@ -10,16 +10,14 @@
   border-radius: var(--r-lg);
   box-shadow: 0 0 0 200vmax rgba(35, 25, 29, 0.62);
   pointer-events: none;
-  transition-property: left, top, width, height, border-radius;
-  transition-duration: 460ms;
-  transition-timing-function: var(--ease-travel);
   animation: fade-in var(--t-med) var(--ease-enter) both;
 }
-.tour-spot.is-on::after {
+.tour-spot::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit;
   box-shadow: 0 0 0 3px var(--paper);
-  animation: tour-pulse 1.8s ease-out infinite;
+  opacity: 0; transition: opacity var(--t-fast) var(--ease-ui);
 }
+.tour-spot.is-on::after { opacity: 1; animation: tour-pulse 1.8s ease-out infinite; }
 @keyframes tour-pulse {
   from { box-shadow: 0 0 0 3px var(--paper), 0 0 0 3px rgba(255, 253, 249, 0.7); }
   to { box-shadow: 0 0 0 3px var(--paper), 0 0 0 16px rgba(255, 253, 249, 0); }
@@ -57,19 +55,24 @@
 
 /* Step card */
 .tour-card {
-  position: fixed; visibility: hidden; box-sizing: border-box;
+  position: fixed; box-sizing: border-box;
   padding: 14px 18px 18px;
   background: var(--paper); border-radius: var(--r-lg);
   box-shadow: 0 14px 36px rgba(35, 25, 29, 0.26);
-  animation: tour-in var(--t-med) var(--ease-enter) both;
+  opacity: 0; transform: translateY(6px); visibility: hidden;
+  transition: opacity 180ms var(--ease-ui), transform 180ms var(--ease-ui), visibility 0s 180ms;
 }
-.tour-card[data-place] { visibility: visible; }
+.tour-card.is-shown {
+  opacity: 1; transform: none; visibility: visible;
+  transition: opacity var(--t-med) var(--ease-enter), transform var(--t-med) var(--ease-enter), visibility 0s;
+}
 .tour-card::before {
   content: ''; position: absolute; left: var(--caret); width: 16px; height: 16px; margin-left: -8px;
   background: inherit; border-radius: 3px; transform: rotate(45deg);
 }
-.tour-card[data-place='below']::before { top: -7px; }
-.tour-card[data-place='above']::before { bottom: -7px; }
+.tour-card::before { display: none; }
+.tour-card[data-place='below']::before { display: block; top: -7px; }
+.tour-card[data-place='above']::before { display: block; bottom: -7px; }
 
 .tour-top { display: flex; align-items: center; gap: 10px; }
 .tour-bar { display: flex; gap: 4px; }
@@ -90,10 +93,9 @@
 .tour-back > .icon { margin: 0; }
 .tour-next { flex: 1; }
 
-@keyframes tour-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes tour-up { from { transform: translateY(100%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-spot { transition: none; }
-  .tour-spot, .tour-spot.is-on::after, .tour-card, .tour-sheet { animation: none; }
+  .tour-spot, .tour-spot.is-on::after, .tour-sheet { animation: none; }
+  .tour-card { transform: none; }
 }
