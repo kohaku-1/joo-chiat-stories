@@ -42,7 +42,7 @@ function ThenNow() {
   const stopHint = () => cancelAnimationFrame(raf.current);
 
   return (
-    <div className="thennow" onPointerDown={stopHint}>
+    <div className="thennow" data-tour="then-now" onPointerDown={stopHint}>
       <img src={HOUSE_NOW_URL} alt={t('stories.nowAlt')} />
       <img
         src={HOUSE_THEN_URL}

@@ -1,20 +1,18 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { subscribe, getTour, shouldAutoShow, autoShow, dismissTour } from './store';
+import { STEPS } from './steps';
 import './host.css';
 
-// Always mounted in App (tiny). It opens the tutorial by itself only on Home, once, for a
-// first-time visitor: someone who arrives on #/lens, #/checkin/... or #/voucher/... from a
-// QR code is not interrupted and gets it the first time they reach Home. The tutorial code
-// (film, coach marks, styles) loads only when it is about to open.
+// Always mounted, and tiny. The tour itself loads only when it is about to open. It opens by
+// itself once, on Home, so visitors arriving from a QR code aren't interrupted.
 
 const loadTutorial = () => import('./Tutorial');
 const Tutorial = lazy(loadTutorial);
 
-// Let Home's entrance settle before the prompt appears.
 const AUTO_DELAY = 700;
-// How often to look again while the language or text-size menu is open.
 const MENU_POLL = 250;
 const menuOpen = () => Boolean(document.querySelector('.set-pop'));
+const tourRoute = ({ phase, step }) => (phase === 'tour' ? STEPS[step].route : '/');
 
 export default function TutorialHost({ route }) {
   const { phase } = useSyncExternalStore(subscribe, getTour, getTour);
@@ -25,9 +23,8 @@ export default function TutorialHost({ route }) {
     let cancelled = false;
     let timer = 0;
     let waited = false;
-    // A first-time visitor who went straight for the language (or text-size) menu finishes
-    // with it first: the prompt waits until the menu has been closed for AUTO_DELAY. Picking a
-    // language remounts the app, which starts this over, so the prompt opens in that language.
+    // If the language or text-size menu is open, wait until it has been closed for a moment,
+    // so the tour opens in the language the visitor picked.
     const open = () => {
       if (cancelled) return;
       if (menuOpen()) {
@@ -46,7 +43,7 @@ export default function TutorialHost({ route }) {
           if (menuOpen()) open();
           else autoShow();
         })
-        .catch(() => {}); // offline and not cached: no tutorial this time, the app still works
+        .catch(() => {}); // offline and not cached: no tour this time
     };
     timer = window.setTimeout(open, AUTO_DELAY);
     return () => {
@@ -55,16 +52,16 @@ export default function TutorialHost({ route }) {
     };
   }, [onHome]);
 
-  // Leaving Home another way (the back button, a link to the Lens) closes it without saving an
-  // answer. App renders this host on every route, so this runs for every screen.
+  // The tour moves between pages itself. Landing anywhere else (the back button) closes it.
   useEffect(() => {
-    if (!onHome && getTour().phase) dismissTour();
-  }, [onHome]);
+    const tour = getTour();
+    if (tour.phase && route !== tourRoute(tour)) dismissTour();
+  }, [route]);
 
-  if (!phase || !onHome) return null;
+  if (!phase) return null;
   return (
     <Suspense fallback={null}>
-      <Tutorial />
+      <Tutorial route={route} />
     </Suspense>
   );
 }

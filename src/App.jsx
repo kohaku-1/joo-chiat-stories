@@ -45,8 +45,8 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, [route]);
 
-  // tour: rendered on every route, so leaving Home for any screen (the Lens and the print
-  // page too) closes an open tutorial instead of leaving it to pop up on the way back.
+  // tour: rendered on every route, since the tour moves between pages. Leaving it any other
+  // way (the Lens, the print page, the back button) closes it.
   const tour = <TutorialHost route={route} />;
 
   // /street was the old on-screen time machine; it now opens the Lens in walk mode.
@@ -82,7 +82,7 @@ export default function App() {
     <div className="app">
       <main key={route}>{screen}</main>
       <BottomNav route={route} />
-      {tour} {/* first-visit tutorial, auto-shows on Home only */}
+      {tour} {/* first-visit tour, opens by itself on Home only */}
     </div>
   );
 }

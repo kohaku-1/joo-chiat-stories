@@ -25,12 +25,12 @@ export function TopBar({ title, back = '/', right = null, settings = false }) {
   );
 }
 
-export function EventCard({ event }) {
+export function EventCard({ event, ...props }) {
   const d = fmtDate(event.date);
   // kindId stays English when `kind` is shown in another language, so the colour class holds.
   const kind = slug(event.kindId || event.kind);
   return (
-    <button type="button" className="event-card" onClick={() => navigate(`/event/${event.id}`)}>
+    <button {...props} type="button" className="event-card" onClick={() => navigate(`/event/${event.id}`)}>
       <div className={`date-block kind-${kind}`}>
         <span>{d.dow}</span>
         <b>{d.day}</b>
@@ -92,7 +92,6 @@ export function BottomNav({ route }) {
       {NAV.map(([path, icon, label]) => (
         <button
           key={path}
-          data-tour={label.replace('.', '-')}
           type="button"
           className={`nav-item ${path === '/lens' ? 'nav-lens' : ''} ${isActive(path) ? 'active' : ''}`}
           aria-current={isActive(path) ? 'page' : undefined}

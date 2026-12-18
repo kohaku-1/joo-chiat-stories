@@ -1,6 +1,6 @@
 import Icon from '../components/Icon';
 import { EventCard, TopBar } from '../components/Common';
-import { EVENTS, SEASONS, CURRENT_SEASON, todayISO } from '../content';
+import { EVENTS, SEASONS, CURRENT_SEASON, todayISO, upcoming } from '../content';
 import { navigate } from '../router';
 import { t, langInfo } from '../i18n';
 
@@ -11,6 +11,7 @@ export default function Events() {
   const season = SEASONS[CURRENT_SEASON];
   const next = SEASONS.eurasian;
   const today = todayISO();
+  const nextId = upcoming()[0]?.id;
   const groups = [];
   for (const e of EVENTS) {
     const key = e.date.slice(0, 7);
@@ -38,7 +39,7 @@ export default function Events() {
           <div className="stack">
             {g.items.map((e) => (
               <div key={e.id} className={e.date < today ? 'past' : ''}>
-                <EventCard event={e} />
+                <EventCard event={e} data-tour={e.id === nextId ? 'event' : undefined} />
               </div>
             ))}
           </div>
