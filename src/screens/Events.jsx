@@ -1,6 +1,7 @@
 import Icon from '../components/Icon';
-import { EventCard, TopBar } from '../components/Common';
-import { EVENTS, SEASONS, CURRENT_SEASON, todayISO, upcoming } from '../content';
+import { TopBar } from '../components/Common';
+import EventCalendar from '../components/EventCalendar';
+import { SEASONS, CURRENT_SEASON } from '../content';
 import { navigate } from '../router';
 import { t, langInfo } from '../i18n';
 
@@ -10,19 +11,6 @@ const monthYear = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(langIn
 export default function Events() {
   const season = SEASONS[CURRENT_SEASON];
   const next = SEASONS.eurasian;
-  const today = todayISO();
-  const nextId = upcoming()[0]?.id;
-  const groups = [];
-  for (const e of EVENTS) {
-    const key = e.date.slice(0, 7);
-    let g = groups.find((x) => x.key === key);
-    if (!g) {
-      g = { key, label: monthYear(e.date), items: [] };
-      groups.push(g);
-    }
-    g.items.push(e);
-  }
-
   return (
     <div className="screen">
       <TopBar title={t('nav.events')} settings />
@@ -30,21 +18,11 @@ export default function Events() {
         <span className="chip chip-gold">{t('events.seasonChip', { number: season.number, name: season.name })}</span>
         <h1>{t('events.title')}</h1>
         <p>{t('events.intro')}</p>
-        <div className="notice"><Icon name="info" size={16} /> {t('events.sample')}</div>
       </section>
 
-      {groups.map((g) => (
-        <section className="section" key={g.key}>
-          <h2 className="month">{g.label}</h2>
-          <div className="stack">
-            {g.items.map((e) => (
-              <div key={e.id} className={e.date < today ? 'past' : ''}>
-                <EventCard event={e} data-tour={e.id === nextId ? 'event' : undefined} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      <section className="section">
+        <EventCalendar data-tour="event" />
+      </section>
 
       <section className="section">
         <button type="button" className="next-mini" onClick={() => navigate('/season/eurasian')}>

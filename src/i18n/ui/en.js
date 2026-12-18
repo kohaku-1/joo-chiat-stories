@@ -84,8 +84,25 @@ export default {
   'events.seasonChip': 'Season {number} · {name}',
   'events.title': 'Every other Saturday',
   'events.intro': 'Hands-on activities run with the people of Katong-Joo Chiat, at the same spots you scan in the Lens.',
-  'events.sample': 'Sample events for this prototype',
   'events.nextSeason': 'From {date}, the {season} brings new events.',
+
+  // Calendar
+  'calendar.months': 'Month',
+  'calendar.group.handson': 'Hands-on',
+  'calendar.group.food': 'Food',
+  'calendar.group.walk': 'Walks',
+  'calendar.today': 'Today',
+  'calendar.tomorrow': 'Tomorrow',
+  'calendar.inDays': 'In {count} days',
+  'calendar.done': 'Done',
+  'calendar.nextUp': 'Next up',
+  'calendar.hint': 'Tap a day to see just its events.',
+  'calendar.inMonth': 'In {month}',
+  'calendar.count.one': '1 event',
+  'calendar.count.other': '{count} events',
+  'calendar.showMonth': 'Tap {month} above to see the whole month',
+  'calendar.nothing': 'Nothing on this day.',
+  'calendar.noEvents': 'No events',
 
   // Event detail
   'eventDetail.title': 'Event',
