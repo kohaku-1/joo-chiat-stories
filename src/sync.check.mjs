@@ -21,6 +21,8 @@ assert.deepEqual(merge(laptop, phone).vouchers, m.vouchers);
 // Used on one side only stays used; unused stays without usedAt.
 assert.equal(merge({ vouchers: { r: { claimedAt: 1, code: 'A', usedAt: 5 } } }, { vouchers: { r: { claimedAt: 2, code: 'B' } } }).vouchers.r.usedAt, 5);
 assert.equal('usedAt' in merge({ vouchers: { r: { claimedAt: 1, code: 'A' } } }, { vouchers: { r: { claimedAt: 2, code: 'B' } } }).vouchers.r, false);
+// Calendar adds keep the earliest time from either device.
+assert.deepEqual(merge({ calendar: { a: 5 } }, { calendar: { a: 3, b: 9 } }).calendar, { a: 3, b: 9 });
 // Old saves without vouchers still merge.
 assert.deepEqual(merge({ stamps: {} }, null).vouchers, {});
 
