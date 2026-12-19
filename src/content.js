@@ -145,6 +145,16 @@ export const EVENTS = [
   }),
 ];
 
+// Calendar colour groups, by kindId.
+export const KIND_GROUP = {
+  workshop: 'handson',
+  craft: 'handson',
+  'food-trail': 'food',
+  feast: 'food',
+  market: 'food',
+  walk: 'walk',
+};
+
 // Badges for attending hands-on events (collected by scanning the host's QR).
 export const BADGES = {
   'kueh-chang': {

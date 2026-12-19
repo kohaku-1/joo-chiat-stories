@@ -20,7 +20,7 @@ const write = (key, value) => {
 };
 
 // Progress that follows a saved username to other devices.
-const SYNCED = new Set(['jcs-stamps', 'jcs-badges', 'jcs-interested', 'jcs-vouchers']);
+const SYNCED = new Set(['jcs-stamps', 'jcs-badges', 'jcs-interested', 'jcs-vouchers', 'jcs-calendar']);
 
 export function useLocalState(key, initial) {
   const [value, setValue] = useState(() => read(key, initial));

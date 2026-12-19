@@ -91,8 +91,36 @@ export default {
   'events.title': 'இரு வாரங்களுக்கு ஒரு சனிக்கிழமை',
   'events.intro':
     'Katong-Joo Chiat மக்களுடன் இணைந்து நடத்தப்படும் நேரடிப் பங்கேற்பு நடவடிக்கைகள், நீங்கள் லென்ஸில் ஸ்கேன் செய்யும் அதே இடங்களில்.',
-  'events.sample': 'இந்த முன்மாதிரிக்கான மாதிரி நிகழ்வுகள்',
   'events.nextSeason': '{date} முதல், {season} புதிய நிகழ்வுகளைக் கொண்டுவருகிறது.',
+
+  // Calendar
+  'calendar.group.handson': 'செய்முறை',
+  'calendar.group.food': 'உணவு',
+  'calendar.group.walk': 'நடை',
+  'calendar.today': 'இன்று',
+  'calendar.nextUp': 'அடுத்தது',
+  'calendar.nothing': 'இந்த நாளில் நிகழ்வு இல்லை.',
+  'calendar.noEvents': 'நிகழ்வு இல்லை',
+  'calendar.prev': 'முந்தைய மாதம்',
+  'calendar.next': 'அடுத்த மாதம்',
+  'calendar.more': '+{count} மேலும்',
+  'calendar.wholeMonth': '{month} முழுவதும்',
+
+  // Add to calendar
+  'addcal.button': 'நாட்காட்டியில் சேர்',
+  'addcal.added': 'உங்கள் நாட்காட்டியில் சேர்க்கப்பட்டது',
+  'addcal.title': 'உங்கள் நாட்காட்டியில் சேர்க்கவும்',
+  'addcal.google': 'Google நாட்காட்டி',
+  'addcal.googleText': 'நிகழ்வு விவரங்கள் நிரப்பப்பட்டுத் திறக்கும்',
+  'addcal.googleSub': 'Google நாட்காட்டியில் குழுசேருங்கள்',
+  'addcal.file': 'Apple, Outlook மற்றும் பிற',
+  'addcal.fileText': 'நாட்காட்டிக் கோப்பைப் பதிவிறக்கும்',
+  'addcal.fileSub': 'உங்கள் தொலைபேசி நாட்காட்டியில் குழுசேருங்கள்',
+  'addcal.season': 'இந்தப் பருவத்தின் எல்லா நிகழ்வுகளும்',
+  'addcal.subText': 'ஒருமுறை குழுசேருங்கள்; நிகழ்வு மாற்றங்கள் தானாகப் புதுப்பிக்கப்படும்.',
+  'addcal.seasonButton': 'முழுப் பருவத்தையும் என் நாட்காட்டியில் சேர்',
+  'addcal.seasonAdded': 'பருவம் உங்கள் நாட்காட்டியில் சேர்க்கப்பட்டது',
+  'addcal.seasonTitle': 'பருவ நிகழ்வுகளுக்குக் குழுசேருங்கள்',
 
   // Event detail
   'eventDetail.title': 'நிகழ்வு',

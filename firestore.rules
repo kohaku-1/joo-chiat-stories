@@ -8,12 +8,18 @@ service cloud.firestore {
       allow get: if signedIn();
       allow create, update: if signedIn()
         && username.matches('[a-z0-9_]{3,20}')
-        && request.resource.data.keys().hasOnly(['stamps', 'badges', 'interested', 'vouchers', 'savedAt'])
+        && request.resource.data.keys().hasOnly(['stamps', 'badges', 'interested', 'vouchers', 'calendar', 'savedAt'])
         && request.resource.data.stamps is map
         && request.resource.data.badges is map
         && request.resource.data.interested is map
         && request.resource.data.vouchers is map
+        && (!('calendar' in request.resource.data) || request.resource.data.calendar is map)
         && request.resource.data.savedAt is int;
+    }
+
+    // Event schedule, edited in the Firebase console only
+    match /events/{id} {
+      allow get, list: if true;
     }
 
     // Shared totals
@@ -28,7 +34,7 @@ service cloud.firestore {
     }
 
     function validCounter(name) {
-      return name.matches('visitors|(stamp|checkin|interest|voucher-claimed|voucher-used)[.][a-z0-9-]+');
+      return name.matches('visitors|(stamp|checkin|interest|added|voucher-claimed|voucher-used)[.][a-z0-9-]+');
     }
   }
 }

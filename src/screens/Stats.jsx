@@ -11,6 +11,8 @@ export default function Stats() {
     ['users', 'Visitors', n('visitors')],
     ...Object.values(SPOTS).map((s) => ['scan', `Stamps · ${s.name}`, n(`stamp.${s.id}`)]),
     ...EVENTS.map((e) => ['heart', `Interested · ${e.title}`, n(`interest.${e.id}`)]),
+    ...EVENTS.map((e) => ['calendar', `Added to calendar · ${e.title}`, n(`added.${e.id}`)]),
+    ['calendar', 'Subscribed to the season', n('added.season')],
     ...Object.entries(BADGES).map(([id, b]) => ['check', `Check-ins · ${b.name}`, n(`checkin.${id}`)]),
     ...Object.entries(REWARDS).flatMap(([id, r]) => [
       ['ticket', `Vouchers claimed · ${r.dish}`, n(`voucher-claimed.${id}`)],

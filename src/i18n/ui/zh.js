@@ -83,8 +83,36 @@ export default {
   'events.seasonChip': '第{number}季 · {name}',
   'events.title': '隔周星期六',
   'events.intro': '与加东-如切居民一起举办的动手体验活动，地点就在你用镜头扫描的景点。',
-  'events.sample': '本原型的示例活动',
   'events.nextSeason': '从{date}起，{season}将带来新的活动。',
+
+  // Calendar
+  'calendar.group.handson': '动手做',
+  'calendar.group.food': '美食',
+  'calendar.group.walk': '徒步',
+  'calendar.today': '今天',
+  'calendar.nextUp': '下一场',
+  'calendar.nothing': '这一天没有活动。',
+  'calendar.noEvents': '没有活动',
+  'calendar.prev': '上个月',
+  'calendar.next': '下个月',
+  'calendar.more': '还有 {count} 项',
+  'calendar.wholeMonth': '{month}全部活动',
+
+  // Add to calendar
+  'addcal.button': '加入日历',
+  'addcal.added': '已加入你的日历',
+  'addcal.title': '加入你的日历',
+  'addcal.google': 'Google 日历',
+  'addcal.googleText': '打开后活动资料已填好',
+  'addcal.googleSub': '在 Google 日历中订阅',
+  'addcal.file': 'Apple、Outlook 等',
+  'addcal.fileText': '下载日历文件',
+  'addcal.fileSub': '在手机日历中订阅',
+  'addcal.season': '本季所有活动',
+  'addcal.subText': '订阅一次，活动有变动时会自动更新。',
+  'addcal.seasonButton': '把整季活动加入我的日历',
+  'addcal.seasonAdded': '已把本季加入你的日历',
+  'addcal.seasonTitle': '订阅本季活动',
 
   // Event detail
   'eventDetail.title': '活动',

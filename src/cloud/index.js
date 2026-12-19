@@ -10,5 +10,6 @@ export const cloud = configured
       save: (username, data) => firebase().then((f) => f.save(username, data)),
       bump: (name, by) => firebase().then((f) => f.bump(name, by)),
       counters: () => firebase().then((f) => f.counters()),
+      events: () => firebase().then((f) => f.events()),
     }
   : null;

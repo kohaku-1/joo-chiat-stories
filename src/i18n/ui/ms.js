@@ -85,8 +85,36 @@ export default {
   'events.seasonChip': 'Musim {number} · {name}',
   'events.title': 'Hari Sabtu, selang seminggu',
   'events.intro': 'Aktiviti amali yang dikendalikan bersama penduduk Katong-Joo Chiat, di lokasi yang sama yang anda imbas dengan Lensa.',
-  'events.sample': 'Contoh acara untuk prototaip ini',
   'events.nextSeason': 'Mulai {date}, {season} membawa acara baharu.',
+
+  // Calendar
+  'calendar.group.handson': 'Amali',
+  'calendar.group.food': 'Makanan',
+  'calendar.group.walk': 'Jalan kaki',
+  'calendar.today': 'Hari ini',
+  'calendar.nextUp': 'Seterusnya',
+  'calendar.nothing': 'Tiada acara pada hari ini.',
+  'calendar.noEvents': 'Tiada acara',
+  'calendar.prev': 'Bulan sebelumnya',
+  'calendar.next': 'Bulan berikutnya',
+  'calendar.more': '+{count} lagi',
+  'calendar.wholeMonth': 'Semua acara {month}',
+
+  // Add to calendar
+  'addcal.button': 'Tambah ke kalendar',
+  'addcal.added': 'Sudah ditambah ke kalendar anda',
+  'addcal.title': 'Tambah ke kalendar anda',
+  'addcal.google': 'Kalendar Google',
+  'addcal.googleText': 'Dibuka dengan butiran acara sedia diisi',
+  'addcal.googleSub': 'Langgan dalam Kalendar Google',
+  'addcal.file': 'Apple, Outlook dan lain-lain',
+  'addcal.fileText': 'Muat turun fail kalendar',
+  'addcal.fileSub': 'Langgan dalam kalendar telefon anda',
+  'addcal.season': 'Semua acara musim ini',
+  'addcal.subText': 'Langgan sekali; perubahan acara dikemas kini dengan sendirinya.',
+  'addcal.seasonButton': 'Tambah seluruh musim ke kalendar saya',
+  'addcal.seasonAdded': 'Musim ini sudah ditambah ke kalendar anda',
+  'addcal.seasonTitle': 'Langgan acara musim ini',
 
   // Event detail
   'eventDetail.title': 'Acara',

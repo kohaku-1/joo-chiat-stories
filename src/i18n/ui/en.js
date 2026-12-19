@@ -84,8 +84,36 @@ export default {
   'events.seasonChip': 'Season {number} · {name}',
   'events.title': 'Every other Saturday',
   'events.intro': 'Hands-on activities run with the people of Katong-Joo Chiat, at the same spots you scan in the Lens.',
-  'events.sample': 'Sample events for this prototype',
   'events.nextSeason': 'From {date}, the {season} brings new events.',
+
+  // Calendar
+  'calendar.group.handson': 'Hands-on',
+  'calendar.group.food': 'Food',
+  'calendar.group.walk': 'Walks',
+  'calendar.today': 'Today',
+  'calendar.nextUp': 'Next up',
+  'calendar.nothing': 'Nothing on this day.',
+  'calendar.noEvents': 'No events',
+  'calendar.prev': 'Previous month',
+  'calendar.next': 'Next month',
+  'calendar.more': '+{count} more',
+  'calendar.wholeMonth': 'All of {month}',
+
+  // Add to calendar
+  'addcal.button': 'Add to calendar',
+  'addcal.added': 'Added to your calendar',
+  'addcal.title': 'Add to your calendar',
+  'addcal.google': 'Google Calendar',
+  'addcal.googleText': 'Opens with the event filled in',
+  'addcal.googleSub': 'Subscribe in Google Calendar',
+  'addcal.file': 'Apple, Outlook and others',
+  'addcal.fileText': 'Downloads a calendar file',
+  'addcal.fileSub': 'Subscribe in your phone’s calendar',
+  'addcal.season': 'Every event this season',
+  'addcal.subText': 'Subscribe once; changes to events update by themselves.',
+  'addcal.seasonButton': 'Add the whole season to my calendar',
+  'addcal.seasonAdded': 'Season added to your calendar',
+  'addcal.seasonTitle': 'Subscribe to the season',
 
   // Event detail
   'eventDetail.title': 'Event',
