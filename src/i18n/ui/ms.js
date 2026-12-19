@@ -100,6 +100,22 @@ export default {
   'calendar.more': '+{count} lagi',
   'calendar.wholeMonth': 'Semua acara {month}',
 
+  // Add to calendar
+  'addcal.button': 'Tambah ke kalendar',
+  'addcal.added': 'Sudah ditambah ke kalendar anda',
+  'addcal.title': 'Tambah ke kalendar anda',
+  'addcal.google': 'Kalendar Google',
+  'addcal.googleText': 'Dibuka dengan butiran acara sedia diisi',
+  'addcal.googleSub': 'Langgan dalam Kalendar Google',
+  'addcal.file': 'Apple, Outlook dan lain-lain',
+  'addcal.fileText': 'Muat turun fail kalendar',
+  'addcal.fileSub': 'Langgan dalam kalendar telefon anda',
+  'addcal.season': 'Semua acara musim ini',
+  'addcal.subText': 'Langgan sekali; perubahan acara dikemas kini dengan sendirinya.',
+  'addcal.seasonButton': 'Tambah seluruh musim ke kalendar saya',
+  'addcal.seasonAdded': 'Musim ini sudah ditambah ke kalendar anda',
+  'addcal.seasonTitle': 'Langgan acara musim ini',
+
   // Event detail
   'eventDetail.title': 'Acara',
   'eventDetail.notFound': 'Acara itu tidak dapat ditemui.',

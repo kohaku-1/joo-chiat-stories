@@ -1,6 +1,8 @@
 import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
 import EventCalendar from '../components/EventCalendar';
+import AddToCalendar from '../components/AddToCalendar';
+import { useEvents } from '../calendar/useEvents';
 import { SEASONS, CURRENT_SEASON } from '../content';
 import { navigate } from '../router';
 import { t, langInfo } from '../i18n';
@@ -11,6 +13,7 @@ const monthYear = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(langIn
 export default function Events() {
   const season = SEASONS[CURRENT_SEASON];
   const next = SEASONS.eurasian;
+  const events = useEvents();
   return (
     <div className="screen">
       <TopBar title={t('nav.events')} settings />
@@ -21,7 +24,10 @@ export default function Events() {
       </section>
 
       <section className="section">
-        <EventCalendar data-tour="event" />
+        <EventCalendar events={events} data-tour="event" />
+        <div className="season-add">
+          <AddToCalendar />
+        </div>
       </section>
 
       <section className="section">

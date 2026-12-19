@@ -99,6 +99,22 @@ export default {
   'calendar.more': '+{count} more',
   'calendar.wholeMonth': 'All of {month}',
 
+  // Add to calendar
+  'addcal.button': 'Add to calendar',
+  'addcal.added': 'Added to your calendar',
+  'addcal.title': 'Add to your calendar',
+  'addcal.google': 'Google Calendar',
+  'addcal.googleText': 'Opens with the event filled in',
+  'addcal.googleSub': 'Subscribe in Google Calendar',
+  'addcal.file': 'Apple, Outlook and others',
+  'addcal.fileText': 'Downloads a calendar file',
+  'addcal.fileSub': 'Subscribe in your phone’s calendar',
+  'addcal.season': 'Every event this season',
+  'addcal.subText': 'Subscribe once; changes to events update by themselves.',
+  'addcal.seasonButton': 'Add the whole season to my calendar',
+  'addcal.seasonAdded': 'Season added to your calendar',
+  'addcal.seasonTitle': 'Subscribe to the season',
+
   // Event detail
   'eventDetail.title': 'Event',
   'eventDetail.notFound': 'That event couldn’t be found.',

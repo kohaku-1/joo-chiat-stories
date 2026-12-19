@@ -98,6 +98,22 @@ export default {
   'calendar.more': '还有 {count} 项',
   'calendar.wholeMonth': '{month}全部活动',
 
+  // Add to calendar
+  'addcal.button': '加入日历',
+  'addcal.added': '已加入你的日历',
+  'addcal.title': '加入你的日历',
+  'addcal.google': 'Google 日历',
+  'addcal.googleText': '打开后活动资料已填好',
+  'addcal.googleSub': '在 Google 日历中订阅',
+  'addcal.file': 'Apple、Outlook 等',
+  'addcal.fileText': '下载日历文件',
+  'addcal.fileSub': '在手机日历中订阅',
+  'addcal.season': '本季所有活动',
+  'addcal.subText': '订阅一次，活动有变动时会自动更新。',
+  'addcal.seasonButton': '把整季活动加入我的日历',
+  'addcal.seasonAdded': '已把本季加入你的日历',
+  'addcal.seasonTitle': '订阅本季活动',
+
   // Event detail
   'eventDetail.title': '活动',
   'eventDetail.notFound': '找不到这个活动。',

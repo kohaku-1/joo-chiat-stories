@@ -1,6 +1,8 @@
 import Icon from '../components/Icon';
 import { TopBar } from '../components/Common';
-import { EVENTS, SPOTS, slug } from '../content';
+import { SPOTS, slug } from '../content';
+import AddToCalendar from '../components/AddToCalendar';
+import { useEvents } from '../calendar/useEvents';
 import { HOUSE_NOW_URL, BADGE_URL, BADGE_LOCKED_URL } from '../art/art';
 import { navigate } from '../router';
 import { liveTotal, useBadges, useCounters, useLocalState } from '../store';
@@ -11,7 +13,7 @@ const fullDate = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(langInfo().htmlLang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function EventDetail({ id }) {
-  const e = EVENTS.find((x) => x.id === id);
+  const e = useEvents().find((x) => x.id === id);
   const [interested, setInterested] = useLocalState('jcs-interested', {});
   const badges = useBadges();
   const stats = useCounters();
@@ -58,13 +60,19 @@ export default function EventDetail({ id }) {
       </section>
 
       <section className="section">
-        <h2>{t('eventDetail.whatYoullDo')}</h2>
-        <ul className="do-list">
-          {e.doList.map((x) => (
-            <li key={x}><Icon name="check" size={18} />{x}</li>
-          ))}
-        </ul>
+        <AddToCalendar event={e} />
       </section>
+
+      {e.doList.length > 0 && (
+        <section className="section">
+          <h2>{t('eventDetail.whatYoullDo')}</h2>
+          <ul className="do-list">
+            {e.doList.map((x) => (
+              <li key={x}><Icon name="check" size={18} />{x}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {e.offer && (
         <section className="section">
@@ -93,17 +101,19 @@ export default function EventDetail({ id }) {
         </section>
       )}
 
-      <section className="section">
-        <h2>{t('eventDetail.where')}</h2>
-        <button type="button" className="spot-link" onClick={() => navigate(`/spot/${spot.id}`)}>
-          <img src={HOUSE_NOW_URL} alt="" />
-          <div>
-            <b>{spot.name}</b>
-            <span>{spot.street} · {t('eventDetail.readStory')}</span>
-          </div>
-          <Icon name="right" className="chev" />
-        </button>
-      </section>
+      {spot && (
+        <section className="section">
+          <h2>{t('eventDetail.where')}</h2>
+          <button type="button" className="spot-link" onClick={() => navigate(`/spot/${spot.id}`)}>
+            <img src={HOUSE_NOW_URL} alt="" />
+            <div>
+              <b>{spot.name}</b>
+              <span>{spot.street} · {t('eventDetail.readStory')}</span>
+            </div>
+            <Icon name="right" className="chev" />
+          </button>
+        </section>
+      )}
 
       <div className="sticky-cta">
         <button

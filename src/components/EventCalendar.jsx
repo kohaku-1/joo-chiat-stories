@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon';
 import { EVENTS, KIND_GROUP, todayISO, fmtDate } from '../content';
 import { navigate } from '../router';
+import { useLocalState } from '../store';
 import { t, langInfo } from '../i18n';
 import './calendar.css';
 
@@ -19,7 +20,7 @@ function monthsOf(events) {
   });
 }
 
-function AgendaEvent({ event, today, nextId, tour }) {
+function AgendaEvent({ event, today, nextId, tour, added }) {
   const tag = event.date === today ? t('calendar.today') : event.id === nextId ? t('calendar.nextUp') : null;
   return (
     <button
@@ -33,6 +34,7 @@ function AgendaEvent({ event, today, nextId, tour }) {
         <span>{event.time} · {event.place}</span>
       </span>
       {tag && <span className="agenda-tag">{tag}</span>}
+      {added && <Icon name="check" size={16} className="agenda-added" />}
     </button>
   );
 }
@@ -45,6 +47,7 @@ export default function EventCalendar({ events = EVENTS, 'data-tour': tour }) {
   const focusKey = events.find((e) => e.id === focusId)?.date.slice(0, 7);
   const [monthIdx, setMonthIdx] = useState(Math.max(0, months.findIndex((x) => x.key === focusKey)));
   const [selected, setSelected] = useState(null);
+  const [added] = useLocalState('jcs-calendar', {});
   if (!months.length) return null;
 
   const M = months[monthIdx];
@@ -138,7 +141,7 @@ export default function EventCalendar({ events = EVENTS, 'data-tour': tour }) {
               <div className="agenda-events">
                 {evs.length ? (
                   evs.map((e) => (
-                    <AgendaEvent key={e.id} event={e} today={today} nextId={nextId} tour={e.id === focusId ? tour : undefined} />
+                    <AgendaEvent key={e.id} event={e} today={today} nextId={nextId} tour={e.id === focusId ? tour : undefined} added={Boolean(added[e.id])} />
                   ))
                 ) : (
                   <p className="agenda-empty">{t('calendar.nothing')}</p>

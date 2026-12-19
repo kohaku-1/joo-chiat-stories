@@ -19,6 +19,7 @@ const PATHS = {
   pause: 'M8 5v14M16 5v14',
   play: 'M7 5l12 7-12 7z',
   check: 'M5 12.5l4.5 4.5L19 7',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   printer: 'M7 9V3h10v6M5 9h14a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-3M7 17H4a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2M7 14h10v7H7z',
   qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',

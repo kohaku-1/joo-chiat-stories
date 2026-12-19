@@ -98,3 +98,5 @@
   font-size: 0.6875rem; font-weight: 800; white-space: nowrap;
 }
 .agenda-empty { padding: 8px 0; color: var(--muted); }
+.agenda-added { flex: none; margin-top: 2px; }
+.season-add { margin-top: 16px; }

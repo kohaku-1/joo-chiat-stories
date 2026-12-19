@@ -1,6 +1,6 @@
 import Icon from './Icon';
 import SettingsMenu from './SettingsMenu';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { fmtDate, slug } from '../content';
 import { HOUSE_NOW_URL, AZULEJO_URL } from '../art/art';
 import { t } from '../i18n';
@@ -9,7 +9,7 @@ import { t } from '../i18n';
 export function TopBar({ title, back = '/', right = null, settings = false }) {
   return (
     <header className={`topbar sub ${settings ? 'has-settings' : ''}`}>
-      <button type="button" className="icon-btn" onClick={() => navigate(back)} aria-label={t('common.back')}>
+      <button type="button" className="icon-btn" onClick={() => goBack(back)} aria-label={t('common.back')}>
         <Icon name="left" />
       </button>
       <span className="topbar-title">{title}</span>
