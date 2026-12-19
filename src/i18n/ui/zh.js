@@ -86,22 +86,17 @@ export default {
   'events.nextSeason': '从{date}起，{season}将带来新的活动。',
 
   // Calendar
-  'calendar.months': '月份',
   'calendar.group.handson': '动手做',
   'calendar.group.food': '美食',
   'calendar.group.walk': '徒步',
   'calendar.today': '今天',
-  'calendar.tomorrow': '明天',
-  'calendar.inDays': '{count} 天后',
-  'calendar.done': '已结束',
   'calendar.nextUp': '下一场',
-  'calendar.hint': '点一下日期，只看当天的活动。',
-  'calendar.inMonth': '{month}的活动',
-  'calendar.count.one': '1 项活动',
-  'calendar.count.other': '{count} 项活动',
-  'calendar.showMonth': '点上方的“{month}”查看整个月',
   'calendar.nothing': '这一天没有活动。',
   'calendar.noEvents': '没有活动',
+  'calendar.prev': '上个月',
+  'calendar.next': '下个月',
+  'calendar.more': '还有 {count} 项',
+  'calendar.wholeMonth': '{month}全部活动',
 
   // Event detail
   'eventDetail.title': '活动',

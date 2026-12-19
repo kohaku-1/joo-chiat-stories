@@ -88,22 +88,17 @@ export default {
   'events.nextSeason': 'Mulai {date}, {season} membawa acara baharu.',
 
   // Calendar
-  'calendar.months': 'Bulan',
   'calendar.group.handson': 'Amali',
   'calendar.group.food': 'Makanan',
   'calendar.group.walk': 'Jalan kaki',
   'calendar.today': 'Hari ini',
-  'calendar.tomorrow': 'Esok',
-  'calendar.inDays': 'Dalam {count} hari',
-  'calendar.done': 'Selesai',
   'calendar.nextUp': 'Seterusnya',
-  'calendar.hint': 'Ketik satu hari untuk melihat acaranya sahaja.',
-  'calendar.inMonth': 'Pada {month}',
-  'calendar.count.one': '1 acara',
-  'calendar.count.other': '{count} acara',
-  'calendar.showMonth': 'Ketik {month} di atas untuk melihat sebulan penuh',
   'calendar.nothing': 'Tiada acara pada hari ini.',
   'calendar.noEvents': 'Tiada acara',
+  'calendar.prev': 'Bulan sebelumnya',
+  'calendar.next': 'Bulan berikutnya',
+  'calendar.more': '+{count} lagi',
+  'calendar.wholeMonth': 'Semua acara {month}',
 
   // Event detail
   'eventDetail.title': 'Acara',

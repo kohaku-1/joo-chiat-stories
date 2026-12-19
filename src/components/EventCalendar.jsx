@@ -5,48 +5,34 @@ import { navigate } from '../router';
 import { t, langInfo } from '../i18n';
 import './calendar.css';
 
+const GROUPS = ['handson', 'food', 'walk'];
+const MAX_CHIPS = 2;
 const pad = (n) => String(n).padStart(2, '0');
-const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
-const parse = (s) => new Date(`${s}T00:00:00`);
-const daysFrom = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmt = (date, opts) => date.toLocaleDateString(langInfo().htmlLang, opts);
+const groupOf = (e) => KIND_GROUP[e.kindId];
 
 function monthsOf(events) {
-  const keys = [...new Set(events.map((e) => e.date.slice(0, 7)))].sort();
-  return keys.map((key) => {
+  return [...new Set(events.map((e) => e.date.slice(0, 7)))].sort().map((key) => {
     const [y, m] = key.split('-').map(Number);
     return { key, y, m: m - 1 };
   });
 }
 
-function status(e, today, nextId) {
-  if (e.date < today) return { label: t('calendar.done'), tone: 'done' };
-  const n = daysFrom(today, e.date);
-  if (n === 0) return { label: t('calendar.today'), tone: 'next' };
-  if (e.id === nextId) return { label: t('calendar.nextUp'), tone: 'next' };
-  if (n === 1) return { label: t('calendar.tomorrow'), tone: 'soon' };
-  return { label: t('calendar.inDays', { count: n }), tone: 'soon' };
-}
-
-function CalendarRow({ event, today, nextId, tour }) {
-  const d = fmtDate(event.date);
-  const group = KIND_GROUP[event.kindId];
-  const s = status(event, today, nextId);
+function AgendaEvent({ event, today, nextId, tour }) {
+  const tag = event.date === today ? t('calendar.today') : event.id === nextId ? t('calendar.nextUp') : null;
   return (
-    <button type="button" className="event-card cal-row" data-tour={tour} onClick={() => navigate(`/event/${event.id}`)}>
-      <div className={`date-block group-${group}`}>
-        <span>{d.dow}</span>
-        <b>{d.day}</b>
-      </div>
-      <div className="event-body">
-        <span className={`cal-group group-${group}`}>{t(`calendar.group.${group}`)}</span>
-        <h3>{event.title}</h3>
-        <p><Icon name="clock" size={14} />{event.time}</p>
-      </div>
-      <div className="cal-row-end">
-        <span className={`cal-status ${s.tone}`}>{s.label}</span>
-        <Icon name="right" className="chev" />
-      </div>
+    <button
+      type="button"
+      className={`agenda-event group-${groupOf(event)} ${event.date < today ? 'is-past' : ''}`}
+      data-tour={tour}
+      onClick={() => navigate(`/event/${event.id}`)}
+    >
+      <span className="agenda-event-main">
+        <b>{event.title}</b>
+        <span>{event.time} · {event.place}</span>
+      </span>
+      {tag && <span className="agenda-tag">{tag}</span>}
     </button>
   );
 }
@@ -62,59 +48,51 @@ export default function EventCalendar({ events = EVENTS, 'data-tour': tour }) {
   if (!months.length) return null;
 
   const M = months[monthIdx];
-  const monthDate = new Date(M.y, M.m, 1);
-  const monthLabel = fmt(monthDate, { month: 'long', year: 'numeric' });
-  const monthShort = fmt(monthDate, { month: 'short' });
-  const monthEvents = events.filter((e) => e.date.startsWith(M.key));
-  const byDate = {};
-  for (const e of monthEvents) (byDate[e.date] ||= []).push(e);
-
-  const offset = (monthDate.getDay() + 6) % 7;
+  const first = new Date(M.y, M.m, 1);
+  const offset = (first.getDay() + 6) % 7;
   const days = new Date(M.y, M.m + 1, 0).getDate();
-  const cells = Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) => i - offset + 1);
+  const cells = Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) => new Date(M.y, M.m, i - offset + 1));
   const weekdays = Array.from({ length: 7 }, (_, i) => fmt(new Date(2024, 0, 1 + i), { weekday: 'short' }));
+  const byDate = {};
+  for (const e of events) (byDate[e.date] ||= []).push(e);
 
-  const shown = selected ? byDate[selected] || [] : monthEvents;
-  const count = shown.length === 1 ? t('calendar.count.one') : t('calendar.count.other', { count: shown.length });
-
-  const pickMonth = (i) => {
+  const todayIdx = months.findIndex((x) => x.key === today.slice(0, 7));
+  const go = (i) => {
     setMonthIdx(i);
     setSelected(null);
   };
+  const agendaDates = selected ? [selected] : Object.keys(byDate).filter((d) => d.startsWith(M.key)).sort();
 
   return (
     <div className="cal">
-      <div className="cal-tabs" role="tablist" aria-label={t('calendar.months')}>
-        {months.map((x, i) => (
-          <button
-            key={x.key}
-            type="button"
-            role="tab"
-            aria-selected={i === monthIdx}
-            className={i === monthIdx ? 'active' : ''}
-            onClick={() => pickMonth(i)}
-          >
-            {fmt(new Date(x.y, x.m, 1), { month: 'short' })}
-          </button>
-        ))}
-      </div>
-
       <div className="cal-card">
+        <div className="cal-head">
+          <h2 aria-live="polite">{fmt(first, { month: 'long', year: 'numeric' })}</h2>
+          {todayIdx >= 0 && (
+            <button type="button" className="cal-today-btn" onClick={() => go(todayIdx)}>{t('calendar.today')}</button>
+          )}
+          <button type="button" className="icon-btn" aria-label={t('calendar.prev')} disabled={monthIdx === 0} onClick={() => go(monthIdx - 1)}>
+            <Icon name="left" />
+          </button>
+          <button type="button" className="icon-btn" aria-label={t('calendar.next')} disabled={monthIdx === months.length - 1} onClick={() => go(monthIdx + 1)}>
+            <Icon name="right" />
+          </button>
+        </div>
+
         <div className="cal-grid cal-weekdays" aria-hidden="true">
           {weekdays.map((w) => <span key={w}>{w}</span>)}
         </div>
-        <div className="cal-grid">
-          {cells.map((day, i) => {
-            if (day < 1 || day > days) return <span key={i} />;
-            const date = iso(M.y, M.m, day);
-            const evs = byDate[date] || [];
-            const isToday = date === today;
+        <div className="cal-grid cal-month">
+          {cells.map((d) => {
+            const date = isoOf(d);
+            const inMonth = d.getMonth() === M.m;
+            const evs = inMonth ? byDate[date] || [] : [];
             const label = [
-              fmt(parse(date), { weekday: 'long', day: 'numeric', month: 'long' }),
-              isToday && t('calendar.today'),
-              evs.length ? evs.map((e) => `${t(`calendar.group.${KIND_GROUP[e.kindId]}`)}: ${e.title}`).join('; ') : t('calendar.noEvents'),
+              fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }),
+              date === today && t('calendar.today'),
+              evs.length ? evs.map((e) => e.title).join('; ') : t('calendar.noEvents'),
             ].filter(Boolean).join(', ');
-            const cls = ['cal-day', evs.length && 'has-events', isToday && 'is-today', date < today && 'is-past', date === selected && 'is-selected'];
+            const cls = ['cal-cell', !inMonth && 'is-outside', date === today && 'is-today', date < today && 'is-past', date === selected && 'is-selected'];
             return (
               <button
                 key={date}
@@ -122,34 +100,53 @@ export default function EventCalendar({ events = EVENTS, 'data-tour': tour }) {
                 className={cls.filter(Boolean).join(' ')}
                 aria-label={label}
                 aria-pressed={date === selected}
-                onClick={() => setSelected(date)}
+                disabled={!inMonth}
+                onClick={() => setSelected(date === selected ? null : date)}
               >
-                <span>{day}</span>
-                <span className="cal-dots">
-                  {evs.map((e) => <i key={e.id} className={`group-${KIND_GROUP[e.kindId]}`} />)}
-                </span>
+                <span className="cal-num">{d.getDate()}</span>
+                {evs.slice(0, MAX_CHIPS).map((e) => (
+                  <span key={e.id} className={`cal-chip group-${groupOf(e)}`}>{e.title}</span>
+                ))}
+                {evs.length > MAX_CHIPS && <span className="cal-more">{t('calendar.more', { count: evs.length - MAX_CHIPS })}</span>}
               </button>
             );
           })}
         </div>
+
         <div className="cal-legend">
-          {['handson', 'food', 'walk'].map((g) => (
+          {GROUPS.map((g) => (
             <span key={g}><i className={`group-${g}`} />{t(`calendar.group.${g}`)}</span>
           ))}
-          <span><i className="today" />{t('calendar.today')}</span>
         </div>
       </div>
-      {!selected && <p className="cal-hint">{t('calendar.hint')}</p>}
 
-      <div className="cal-list" aria-live="polite">
-        <h2 className="month">{selected ? fmtDate(selected).full : t('calendar.inMonth', { month: monthLabel })}</h2>
-        <p className="section-sub">
-          {selected ? `${shown.length ? `${count} · ` : ''}${t('calendar.showMonth', { month: monthShort })}` : count}
-        </p>
-        {selected && !shown.length && <div className="cal-empty">{t('calendar.nothing')}</div>}
-        <div className="stack">
-          {shown.map((e) => <CalendarRow key={e.id} event={e} today={today} nextId={nextId} tour={e.id === focusId ? tour : undefined} />)}
-        </div>
+      <div className="agenda" aria-live="polite">
+        {selected && (
+          <button type="button" className="link small agenda-back" onClick={() => setSelected(null)}>
+            <Icon name="left" size={16} /> {t('calendar.wholeMonth', { month: fmt(first, { month: 'long' }) })}
+          </button>
+        )}
+        {agendaDates.map((date) => {
+          const d = fmtDate(date);
+          const evs = byDate[date] || [];
+          return (
+            <div key={date} className={`agenda-day ${date === today ? 'is-today' : ''}`}>
+              <div className="agenda-date">
+                <span>{d.dow}</span>
+                <b>{d.day}</b>
+              </div>
+              <div className="agenda-events">
+                {evs.length ? (
+                  evs.map((e) => (
+                    <AgendaEvent key={e.id} event={e} today={today} nextId={nextId} tour={e.id === focusId ? tour : undefined} />
+                  ))
+                ) : (
+                  <p className="agenda-empty">{t('calendar.nothing')}</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

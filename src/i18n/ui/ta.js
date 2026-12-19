@@ -94,22 +94,17 @@ export default {
   'events.nextSeason': '{date} முதல், {season} புதிய நிகழ்வுகளைக் கொண்டுவருகிறது.',
 
   // Calendar
-  'calendar.months': 'மாதம்',
   'calendar.group.handson': 'செய்முறை',
   'calendar.group.food': 'உணவு',
   'calendar.group.walk': 'நடை',
   'calendar.today': 'இன்று',
-  'calendar.tomorrow': 'நாளை',
-  'calendar.inDays': '{count} நாட்களில்',
-  'calendar.done': 'முடிந்தது',
   'calendar.nextUp': 'அடுத்தது',
-  'calendar.hint': 'ஒரு நாளைத் தட்டினால் அந்த நாளின் நிகழ்வுகள் மட்டும் தெரியும்.',
-  'calendar.inMonth': '{month} நிகழ்வுகள்',
-  'calendar.count.one': '1 நிகழ்வு',
-  'calendar.count.other': '{count} நிகழ்வுகள்',
-  'calendar.showMonth': 'முழு மாதத்தையும் பார்க்க மேலே உள்ள {month} ஐத் தட்டவும்',
   'calendar.nothing': 'இந்த நாளில் நிகழ்வு இல்லை.',
   'calendar.noEvents': 'நிகழ்வு இல்லை',
+  'calendar.prev': 'முந்தைய மாதம்',
+  'calendar.next': 'அடுத்த மாதம்',
+  'calendar.more': '+{count} மேலும்',
+  'calendar.wholeMonth': '{month} முழுவதும்',
 
   // Event detail
   'eventDetail.title': 'நிகழ்வு',
