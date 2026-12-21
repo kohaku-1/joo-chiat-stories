@@ -1,82 +1,55 @@
+# Firebase Setup
 
-# Firebase
+Firebase is optional. Without it, the app works normally, but progress stays on the current device. Enabling Firebase adds:
 
-The app saves progress locally in the browser using `localStorage`. Firebase provides two optional features:
-
-- **Username saves:** Save and load a Passport across devices using a username.
-- **Shared stats:** Track visits, stamps, event interest, calendar adds, check-ins and vouchers across all users. View them on event pages or at `#/stats`.
-- **Event schedule:** Change, add or cancel events in Firestore without a new release. The app and the season calendar feed both read it.
-
-Both features are disabled if Firebase is not configured. The rest of the app works normally.
+- **Cloud Saves:** Access your Heritage Passport across devices using a username.
+- **Shared Stats:** Track visits, stamps, event interest, check-ins and vouchers.
+- **Live Events:** Add, update or cancel events without redeploying.
 
 ## Setup
 
-1. Copy `.env.example` to `.env.local` and fill in the three Firebase values. Get them from the team or Firebase Console > Project Settings > Your Apps.
-2. Restart the dev server with `npm run dev`.
+1. Copy `.env.example` to `.env.local` and add the three `VITE_FIREBASE_*` values from Firebase Console → Project settings → Your apps.
+2. Restart the dev server: `npm run dev`.
+3. Publish `firestore.rules` in Firebase Console → Firestore → Rules. Republish whenever the file changes.
 
-For deployment, add the same three `VITE_FIREBASE_*` variables under Vercel > Settings > Environment Variables (Production and Preview), then redeploy.
+For Vercel, add the same variables under Production and Preview.
 
-Firebase config values are exposed to the browser, so access is controlled through `firestore.rules`.
+Firebase config values are public by design. Access is controlled by `firestore.rules`.
 
-## Files
+## Managing Events
 
-| File | Purpose |
+Events are defined in `src/content.js`. Firestore's `events` collection supports live updates.
+
+| Action | Document ID | Fields |
+| --- | --- | --- |
+| Update | Existing event ID | Fields to change, e.g. `date`, `time` |
+| Cancel | Existing event ID | `cancelled: true` |
+| Add | New ID | `date`, `time`, `kindId`, `spot`, `title` |
+
+Optional fields: `place`, `host`, `blurb`, `offer`, `price`, `doList`.
+
+- `date`: `YYYY-MM-DD`
+- `time`: `HH:MM – HH:MM` (Singapore time)
+- `kindId`: `workshop`, `craft`, `food-trail`, `feast`, `market` or `walk`
+- Text supports strings or `{ en, zh, ms, ta }`, with English as the fallback.
+
+Invalid event documents are ignored. App updates appear on reload; the `/api/calendar` feed updates within 15 minutes.
+
+## Firestore Data
+
+| Collection | Contents |
 | --- | --- |
-| `src/cloud/index.js` | Enables Firebase when configured and loads it when needed |
-| `src/cloud/firebase.js` | Handles anonymous sign-in, saves and counters |
-| `src/sync.js` | Syncs saves and tracks each device's contributions |
-| `src/calendar/merge.js` | Lays Firestore `events` over the built-in events |
-| `src/calendar/useEvents.js` | Gives screens the merged event list |
-| `src/calendar/ics.js` | Builds Google Calendar links and `.ics` calendar files |
-| `api/calendar.js` | The season feed at `/api/calendar` (a Vercel function) |
-| `firestore.rules` | Defines database access permissions |
+| `progress/{username}` | Passport stamps, badges, interests, vouchers and saved progress |
+| `events/{id}` | Event updates (read-only from the app) |
+| `counters/{name}` | Shared totals stored as `{ n }` |
 
-## Data Structure
+Counter names include `visitors`, `stamp.<spot>`, `checkin.<badge>`, `interest.<event>`, `added.<event>`, `voucher-claimed.<reward>` and `voucher-used.<reward>`.
 
-- `progress/{username}` stores `{ stamps, badges, interested, vouchers, calendar, savedAt }`. `calendar` holds the events added to a calendar (`season` once the feed is subscribed).
-- `events/{id}` holds schedule changes and new events (below).
-- `counters/{name}` stores `{ n }`, with one document per counter.
+Each device counts an action once. To edit a demo total, update its `n` value in Firebase. New counter names must also be allowed in `validCounter` in `firestore.rules`.
 
-| Counter | Tracks |
-| --- | --- |
-| `visitors` | Devices that opened the app |
-| `stamp.<spot>` | Stamps collected, e.g. `stamp.koon-seng` |
-| `checkin.<badge>` | Event check-ins |
-| `interest.<event>` | Event interest (decreases when unticked) |
-| `added.<event>` | Events added to a calendar; `added.season` counts feed subscriptions |
-| `voucher-claimed.<reward>` | Vouchers claimed |
-| `voucher-used.<reward>` | Vouchers used |
+## Code Structure
 
-Each device counts an action only once. Tracked actions are stored in `localStorage` under `jcs-counted`.
-
-To adjust demo stats, edit the `n` value in Firebase Console. Changes appear after reloading, and the app continues counting from the updated value.
-
-## Events
-
-Events live in `src/content.js` with their text in the four languages. A document in the `events` collection, added in Firebase Console, changes them without a release:
-
-- **Change an event:** use its id (for example `food-trail`) as the document id and set only the fields that change, such as `date: "2027-01-02"` or `time: "16:00 – 19:00"`.
-- **Cancel an event:** set `cancelled: true`. It leaves the app, and subscribed calendars mark it cancelled.
-- **Add an event:** use a new id and set `date` (`YYYY-MM-DD`), `time` (`HH:MM – HH:MM`), `kindId` (`workshop`, `craft`, `food-trail`, `feast`, `market` or `walk`), `spot` and `title`. Optional: `place`, `host`, `blurb`, `offer`, `price` and `doList` (a list).
-
-Text fields take a plain string, or a map with one string per language: `{ en: "...", zh: "...", ms: "...", ta: "..." }`. A missing language shows the English.
-
-Times are Singapore time. Documents without a valid `date`, `time` or `title` are ignored.
-
-### Calendar feed
-
-`/api/calendar` serves every event as an iCalendar feed, with Firestore changes applied. "Add the whole season to my calendar" subscribes to it, so subscribers' calendars update by themselves: Apple Calendar within hours, Google Calendar within about a day. It reads Firestore with the same `VITE_FIREBASE_*` variables, so set them in Vercel for both the build and the functions. `npm run dev` serves the feed too.
-
-## Firestore Rules
-
-Publish `firestore.rules` in Firebase Console > Firestore Database > Rules. Republish whenever the file changes.
-
-New counter names must also be allowed by `validCounter` in the rules, otherwise writes will be rejected.
-
-The rules let anyone read `events` and nobody write it from the app: edit events in Firebase Console.
-
-## Limitations
-
-- Usernames have no password. Anyone who knows a username can access or overwrite its save. 
-- Shared counters are publicly readable.
-- The app uses Firebase's free Spark plan (50,000 reads and 20,000 writes per day). 
+- `src/cloud/`: Firebase setup, saves, counters and events.
+- `src/sync.js`: Progress syncing and counter updates.
+- `src/calendar/`: Calendar links and `.ics` generation.
+- `api/calendar.js`: Calendar feed, served locally and on Vercel.

@@ -1,23 +1,37 @@
 # Joo Chiat Stories
 
-Prototype web app for Team High5's PROID solution pitch (URA Identity Nodes, Katong-Joo Chiat).
+An interactive mobile web app celebrating the heritage and culture of Katong-Joo Chiat, Singapore. Built by Team High5 for PROID (URA Identity Nodes).
 
-- **Heritage Lens**: point the phone at the Koon Seng Road houses (or the printed card at `#/print`) and a 3D street from five eras grows out of them. Tap people for stories, tap a door to step into a family home. No camera? Walk the street in 3D.
-- **Cultural seasons**: Season 1 (Peranakan) is live; Season 2 (Eurasian) is a preview screen.
-- **Events**: sample biweekly Saturday activities run with local stakeholders, linked from each Lens spot ("Happening here").
-- **Heritage Passport**: scanning a spot collects a stamp; event check-ins give badges; both together unlock a concept voucher.
-- **Shared totals**: visits, stamps, check-ins and event interest are added up across everyone in Firebase. Event pages show interest and check-ins; `#/stats` shows everything.
+## Features
 
-## Run locally
+- **Heritage Lens (AR):** Explore Koon Seng Road across five eras, from the 1930s to today.
+- **Community Events:** Discover hands-on activities held every other Saturday and add events to your calendar.
+- **Heritage Passport:** Collect stamps and badges as you explore the neighbourhood and take part in events.
+- **Heritage Hunt (coming soon):** Discover hidden fun facts around the neighbourhood.
+- **Multilingual Support:** English, 中文, Bahasa Melayu and தமிழ், with three text sizes.
+- **Cultural Seasons:** Peranakan (Dec 2026 – Feb 2027), followed by Eurasian (Mar – May 2027).
 
-```
+## Getting Started
+
+Install dependencies and start the development server:
+
+```bash
 npm install
 npm run dev
 ```
 
-Username saves and shared totals need the Firebase settings in `.env.local` (see
-[src/cloud/README.md](src/cloud/README.md)). Everything else works without them.
+For cloud saves, shared totals and event schedules, configure Firebase
+in `.env.local`. See [Cloud Setup](src/cloud/README.md).
 
-`npm run check` runs the self-tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches and pull requests.
+Run self-tests:
 
-Heritage text is drafted from public sources (see `src/content.js`) and must be checked by the team. Illustrations were made for this prototype; all events are samples.
+```bash
+npm run check
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+
+## Notes
+
+- Events and rewards are sample content.
+- Progress is saved on your device. Save it under a username to use it on another device.
