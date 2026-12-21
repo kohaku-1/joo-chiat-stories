@@ -124,8 +124,6 @@ export function setTextSize(id) {
   notify();
 }
 
-export const hasKey = (key, lang = state.lang) => Object.hasOwn(DICTS[lang] || {}, key);
-
 // Current language, then English, then the key itself. {name} placeholders come from vars.
 export function t(key, vars) {
   const text = DICTS[state.lang]?.[key] ?? DICTS.en[key] ?? key;

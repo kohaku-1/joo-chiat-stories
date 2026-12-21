@@ -3,7 +3,7 @@
 // The backend is whatever src/cloud/index.js exports (Firebase, once configured).
 import { cloud } from './cloud/index.js';
 
-const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested', vouchers: 'jcs-vouchers' };
+const KEYS = { stamps: 'jcs-stamps', badges: 'jcs-badges', interested: 'jcs-interested', vouchers: 'jcs-vouchers', calendar: 'jcs-calendar' };
 const USER_KEY = 'jcs-username';
 
 const read = (k, d) => {
@@ -42,6 +42,7 @@ export function localSnapshot() {
     badges: read(KEYS.badges, {}),
     interested: read(KEYS.interested, {}),
     vouchers: read(KEYS.vouchers, {}),
+    calendar: read(KEYS.calendar, {}),
   };
 }
 
@@ -74,6 +75,7 @@ export function merge(a, b) {
     badges: earliest(a.badges, b.badges),
     interested: { ...(a.interested || {}), ...(b.interested || {}) },
     vouchers: vouchers(a.vouchers, b.vouchers),
+    calendar: earliest(a.calendar, b.calendar),
   };
 }
 
@@ -82,6 +84,7 @@ function applyLocal(data) {
   write(KEYS.badges, data.badges || {});
   write(KEYS.interested, data.interested || {});
   write(KEYS.vouchers, data.vouchers || {});
+  write(KEYS.calendar, data.calendar || {});
   window.dispatchEvent(new Event('jcs-sync'));
 }
 
@@ -95,11 +98,12 @@ export const loadRemote = (username) => (cloud ? cloud.load(username) : Promise.
 const COUNTED_KEY = 'jcs-counted';
 let counted = read(COUNTED_KEY, {});
 
-function contributions({ stamps, badges, interested, vouchers }) {
+function contributions({ stamps, badges, interested, vouchers, calendar = {} }) {
   const names = ['visitors'];
   for (const id in stamps) names.push(`stamp.${id}`);
   for (const id in badges) names.push(`checkin.${id}`);
   for (const id in interested) if (interested[id]) names.push(`interest.${id}`);
+  for (const id in calendar) names.push(`added.${id}`);
   for (const [id, v] of Object.entries(vouchers)) {
     names.push(`voucher-claimed.${id}`);
     if (v.usedAt) names.push(`voucher-used.${id}`);

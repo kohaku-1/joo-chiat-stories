@@ -40,6 +40,11 @@ export async function bump(name, by) {
   await setDoc(doc(db, 'counters', name), { n: increment(by) }, { merge: true });
 }
 
+export async function events() {
+  const snap = await getDocs(collection(db, 'events'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
 export async function counters() {
   const snap = await getDocs(collection(db, 'counters'));
   return Object.fromEntries(snap.docs.map((d) => [d.id, d.data().n]));

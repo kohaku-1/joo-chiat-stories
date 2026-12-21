@@ -1,66 +1,33 @@
-// First-visit tutorial, Malay (Singapore usage). Place names stay as on the street signs.
-// Heritage Lens = Lensa Warisan, Heritage Passport = Pasport Warisan, stamp = cop, badge = lencana,
-// app tour = panduan.
+// First-visit tour, Malay (Singapore usage). Place names stay as on the street signs.
+// Heritage Passport = Pasport Warisan, stamp = cop, badge = lencana, workshop = bengkel,
+// Heritage Hunt = Pemburuan Warisan, app tour = panduan (as in ui/ms.js).
 export default {
-  // Prompt modal
-  'tour.prompt.title': 'Mahu ikuti tutorial?',
-  'tour.prompt.text': 'Lihat cara Joo Chiat Stories berfungsi dalam masa kira-kira seminit.',
-  'tour.prompt.yes': 'Ya, tunjukkan',
-  'tour.prompt.no': 'Lain kali',
-  'tour.prompt.close': 'Tutup dan langkau tutorial',
-
-  // Looping animation (captions follow the loop)
-  'tour.loop.label': 'Cara Lensa Warisan berfungsi',
-  'tour.loop.pause': 'Jeda animasi',
-  'tour.loop.play': 'Mainkan animasi',
-  'tour.loop.point': 'Halakan Lensa ke arah rumah-rumah di Koon Seng Road',
-  'tour.loop.eras': 'Lima zaman kehidupan jalanan muncul daripadanya',
-  'tour.loop.tap': 'Ketik seseorang untuk kisahnya, atau pintu untuk melangkah masuk',
-  'tour.loop.stamp': 'Kumpul cop untuk Pasport Warisan anda',
-
-  // Welcome
-  'tour.welcome.title': 'Selamat datang ke Joo Chiat Stories!',
-  'tour.welcome.text': 'Mari kita tinjau sekejap. Hanya ambil masa seminit.',
+  'tour.welcome.chip': 'Baru di sini?',
+  'tour.welcome.title': 'Selamat datang ke Joo Chiat Stories',
+  'tour.welcome.text': 'Panduan ringkas aplikasi ini, dalam {count} hentian.',
   'tour.welcome.start': 'Mulakan panduan',
+  'tour.welcome.later': 'Lain kali',
 
-  // Coach marks
-  'tour.progress': 'Langkah {step} daripada {total}',
-  'tour.announce': 'Langkah {step} daripada {total}. {title}',
-  'tour.highlight': 'Ditonjolkan pada halaman: {name}',
+  'tour.count': '{step} daripada {total}',
   'tour.skip': 'Langkau',
   'tour.back': 'Kembali',
   'tour.next': 'Seterusnya',
+  'tour.nextTo': 'Seterusnya: {page}',
+  'tour.done': 'Selesai',
+  'tour.soon': 'Akan datang',
 
-  'tour.lens.chip': 'Ciri utama',
-  'tour.lens.title': 'Lensa Warisan',
-  'tour.lens.text':
-    'Buka Lensa dan halakan kamera anda ke tingkat atas rumah-rumah di Koon Seng Road, atau ke kad bercetak.',
-  'tour.lens.eras': 'Lima zaman kehidupan jalanan muncul daripada rumah-rumah itu, dari tahun 1930-an hingga hari ini.',
-
-  'tour.explore.title': 'Ketik untuk meneroka',
-  'tour.explore.people': 'Ketik seseorang untuk mengetahui kisahnya.',
-  'tour.explore.door': 'Ketik pintu untuk melangkah masuk ke rumah sebuah keluarga.',
-  'tour.explore.stamp': 'Apabila Lensa menemui rumah-rumah itu, satu cop ditambah ke dalam Pasport Warisan anda.',
-
-  'tour.stories.title': 'Kisah',
-  'tour.stories.text':
-    'Bandingkan tahun 1930-an dengan hari ini, belajar membaca fasad rumah, dan kenali masyarakat Peranakan.',
-
-  'tour.events.title': 'Acara',
-  'tour.events.text':
-    'Aktiviti amali pada hari Sabtu, selang seminggu, di lokasi yang anda imbas dalam Lensa. Daftar masuk di bengkel untuk mendapatkan lencana.',
-
-  'tour.passport.title': 'Pasport',
+  'tour.lens.title': 'Lihat jalan ini hidup semula',
+  'tour.lens.text': 'Halakan telefon anda ke arah rumah-rumah di Koon Seng Road untuk melihatnya dari tahun 1930-an hingga hari ini.',
+  'tour.stories.title': 'Kembali ke masa lalu',
+  'tour.stories.text': 'Seret garisan untuk membandingkan tahun 1930-an dengan hari ini.',
+  'tour.events.title': 'Sertai aktiviti hari Sabtu',
+  'tour.events.text': 'Aktiviti amali pada hari Sabtu, selang seminggu. Daftar masuk di bengkel untuk mendapatkan lencana.',
+  'tour.passport.title': 'Kumpul dan nikmati ganjaran',
   'tour.passport.text':
-    'Cop dan lencana anda disimpan di sini. Kumpul satu cop dan satu lencana untuk membuka kunci ganjaran di kedai makan berdekatan (buat masa ini hanya konsep).',
+    'Imbas rumah untuk mendapatkan cop dan sertai bengkel untuk mendapatkan lencana. Dapatkan kedua-duanya untuk membuka tawaran pencuci mulut.',
+  'tour.hunt.label': 'Pemburuan',
+  'tour.hunt.title': 'Pemburuan Warisan',
+  'tour.hunt.text': 'Cari pin fakta menarik di lokasi tersembunyi semasa berjalan, dan kumpulkannya di sini.',
 
-  // Finish
-  'tour.finish.title': 'Terokai selebihnya sendiri',
-  'tour.finish.text':
-    'Itu sahaja panduan kita. Lensa ialah tempat terbaik untuk bermula, dan yang lain boleh dicapai dengan satu sentuhan.',
-  'tour.finish.lens': 'Cuba Lensa sekarang',
-  'tour.finish.explore': 'Saya teroka sendiri',
-
-  // Home link
   'tour.replay': 'Ikuti panduan sekali lagi',
 };
