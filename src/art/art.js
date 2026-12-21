@@ -186,11 +186,10 @@ function houseBody(p, id, { then = false } = {}) {
 // Shared house drawing helpers.
 export { houseBody, tilePattern, PAL };
 
-// One house facade. `stretch` makes it fill any box (used for the AR overlay).
-export function houseSvg(kind = 'pink', { stretch = false } = {}) {
+// One house facade
+export function houseSvg(kind = 'pink') {
   const p = PAL[kind];
   const then = kind === 'then';
-  const size = stretch ? 'preserveAspectRatio="none"' : 'width="400" height="570"';
   const defs = then
     ? `<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.28  0 0 0 0 0.2  0 0 0 0 0.12  0 0 0 1 0"/></filter>
        <radialGradient id="vig" cx="50%" cy="50%" r="70%"><stop offset="55%" stop-color="#3C2A18" stop-opacity="0"/><stop offset="100%" stop-color="#3C2A18" stop-opacity="0.5"/></radialGradient>`
@@ -198,13 +197,12 @@ export function houseSvg(kind = 'pink', { stretch = false } = {}) {
   const overlay = then
     ? `<rect width="400" height="570" filter="url(#grain)" opacity="0.22"/><rect width="400" height="570" fill="url(#vig)"/>`
     : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 570" ${size}><defs>${tilePattern('h', p)}${defs}</defs>${houseBody(p, 'h', { then })}${overlay}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 570" width="400" height="570"><defs>${tilePattern('h', p)}${defs}</defs>${houseBody(p, 'h', { then })}${overlay}</svg>`;
 }
 
 // The printable marker: three terrace houses, pink one in the middle.
 export const STREET_W = 1200;
 export const STREET_H = 760;
-export const PINK_HOUSE = { x0: 400, y0: 150, x1: 800, y1: 720 }; // in street coords
 
 // A row of terrace houses as SVG elements (no <svg> wrapper), 400 units per house.
 // Returns { body, defs, w, h }.
@@ -348,7 +346,6 @@ export const toDataUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeUR
 export const STREET_URL = toDataUrl(streetSvg());
 export const HOUSE_NOW_URL = toDataUrl(houseSvg('pink'));
 export const HOUSE_THEN_URL = toDataUrl(houseSvg('then'));
-export const HOUSE_THEN_STRETCH_URL = toDataUrl(houseSvg('then', { stretch: true }));
 export const AZULEJO_URL = toDataUrl(azulejoSvg());
 export const WALLET_HERO_URL = toDataUrl(walletHeroSvg(1125, 369, { bg: '#0B3B36' }));
 export const LOGO_URL = toDataUrl(LOGO_SVG);
@@ -356,22 +353,3 @@ export const STAMP_PERANAKAN_URL = toDataUrl(stampSvg({ label: 'PERANAKAN HOUSES
 export const BADGE_URL = toDataUrl(badgeSvg());
 export const BADGE_LOCKED_URL = toDataUrl(badgeSvg({ locked: true }));
 export const STAMP_EURASIAN_URL =toDataUrl(stampSvg({ label: 'EURASIAN QUARTER', color: '#1F4E8C', glyph: 'tiles' }));
-
-export function loadImage(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = url;
-  });
-}
-
-// Draw an SVG once into a bitmap so animating it every frame stays cheap.
-export async function rasterize(url, w, h) {
-  const img = await loadImage(url);
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  c.getContext('2d').drawImage(img, 0, 0, w, h);
-  return c;
-}
